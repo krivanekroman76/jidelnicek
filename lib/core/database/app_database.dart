@@ -138,6 +138,32 @@ class AppSettings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+@DataClassName('GeneratorSettingRow')
+class GeneratorSettingsTables extends Table {
+  IntColumn get id => integer()();
+  IntColumn get repetitionWindowDays => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('GeneratorDayProfileRow')
+class GeneratorDayProfilesTables extends Table {
+  IntColumn get weekday => integer()();
+  TextColumn get mode => text()();
+
+  @override
+  Set<Column> get primaryKey => {weekday};
+}
+
+@DataClassName('GeneratorTemplateRow')
+class GeneratorTemplatesTables extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get weekday => integer()();
+  TextColumn get slot => text()();
+  TextColumn get recipeId => text()();
+}
+
 /// Application SQLite database powered by Drift.
 @DriftDatabase(
   tables: [
@@ -151,13 +177,16 @@ class AppSettings extends Table {
     InventoryItems,
     MealEndTimes,
     AppSettings,
+    GeneratorSettingsTables,
+    GeneratorDayProfilesTables,
+    GeneratorTemplatesTables,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -181,6 +210,11 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 5) {
             await m.addColumn(plannedMeals, plannedMeals.servings);
+          }
+          if (from < 6) {
+            await m.createTable(generatorSettingsTables);
+            await m.createTable(generatorDayProfilesTables);
+            await m.createTable(generatorTemplatesTables);
           }
         },
       );

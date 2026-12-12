@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,11 @@ import '../../../core/strings.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/id_generator.dart';
 import '../../../core/utils/number_utils.dart';
+import '../../generator/data/generator_settings_providers.dart';
+import '../../generator/domain/generator_service.dart';
+import '../../generator/domain/generator_settings.dart';
+import '../../generator/presentation/generator_dialog.dart';
+import '../../generator/presentation/generator_preview_screen.dart';
 import '../../inventory/data/inventory_providers.dart';
 import '../../recipes/data/recipe_providers.dart';
 import '../../recipes/domain/recipe.dart';
@@ -26,6 +32,61 @@ import '../domain/planner_day_info.dart';
 class PlannerScreen extends ConsumerWidget {
   const PlannerScreen({super.key});
 
+  Future<void> _openGeneratorDialog(BuildContext context, WidgetRef ref) async {
+    final dialogResult = await showDialog<GenerationDialogResult>(
+      context: context,
+      builder: (_) => const GeneratorDialog(),
+    );
+
+    if (dialogResult == null || !context.mounted) return;
+
+    final recipes = ref.read(recipesListProvider).value ?? const [];
+    final inventory = ref.read(inventoryListProvider).value ?? const [];
+    final schedule =
+        ref.read(shopScheduleStreamProvider).value ?? const ShopSchedule();
+    final settings =
+        ref.read(generatorSettingsStreamProvider).value ?? const GeneratorSettings();
+    final mealTimes = ref.read(mealScheduleStreamProvider).value ?? const {};
+    final now = ref.read(nowProvider);
+
+    final historyStart = dialogResult.startDate
+        .subtract(Duration(days: settings.repetitionWindowDays));
+    final historyEnd =
+        dialogResult.startDate.add(Duration(days: dialogResult.dayCount));
+    final existingMeals = await ref
+        .read(plannerRepositoryProvider)
+        .getMealsInRange(historyStart, historyEnd);
+
+    final req = GenerationRequest(
+      startDate: dialogResult.startDate,
+      dayCount: dialogResult.dayCount,
+      slotsToGenerate: dialogResult.slotsToGenerate,
+      overwriteUnlocked: dialogResult.overwriteUnlocked,
+      existingMeals: existingMeals,
+      recipes: recipes,
+      inventory: inventory,
+      shopSchedule: schedule,
+      settings: settings,
+      now: now,
+      mealTimes: mealTimes,
+      random: Random(),
+    );
+
+    final result = generateMealPlan(req);
+
+    if (!context.mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GeneratorPreviewScreen(
+          initialResult: result,
+          requestParams: dialogResult,
+          existingMeals: existingMeals,
+          recipes: recipes,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final weekStart = ref.watch(selectedWeekStartProvider);
@@ -39,6 +100,11 @@ class PlannerScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text(AppStrings.plannerTitle),
         actions: [
+          IconButton(
+            tooltip: AppStrings.generateMealPlanButton,
+            icon: const Icon(Icons.auto_awesome),
+            onPressed: () => _openGeneratorDialog(context, ref),
+          ),
           TextButton(
             onPressed: () =>
                 ref.read(selectedWeekStartProvider.notifier).goToToday(),
@@ -337,6 +403,7 @@ class _DayCard extends ConsumerWidget {
               if (i > 0) const Divider(height: 1),
               _MealSlotRow(
                 slot: MealSlot.values[i],
+                day: day,
                 meal: mealForSlot(MealSlot.values[i]),
                 recipeById: recipeById,
                 onPick: () => _openPicker(
@@ -363,6 +430,7 @@ class _DayCard extends ConsumerWidget {
 class _MealSlotRow extends ConsumerWidget {
   const _MealSlotRow({
     required this.slot,
+    required this.day,
     required this.meal,
     required this.recipeById,
     required this.onPick,
@@ -371,11 +439,72 @@ class _MealSlotRow extends ConsumerWidget {
   });
 
   final MealSlot slot;
+  final DateTime day;
   final PlannedMeal? meal;
   final Map<String, Recipe> recipeById;
   final VoidCallback onPick;
   final ValueChanged<PlannedMeal> onToggleLock;
   final ValueChanged<String> onOpenRecipe;
+
+  Future<void> _rerollSlot(BuildContext context, WidgetRef ref, PlannedMeal currentMeal) async {
+    final inventory = ref.read(inventoryListProvider).value ?? const [];
+    final schedule = ref.read(shopScheduleStreamProvider).value ?? const ShopSchedule();
+    final settings = ref.read(generatorSettingsStreamProvider).value ?? const GeneratorSettings();
+    final mealTimes = ref.read(mealScheduleStreamProvider).value ?? const {};
+    final now = ref.read(nowProvider);
+    final recipes = ref.read(recipesListProvider).value ?? const [];
+
+    final historyStart = currentMeal.date.subtract(Duration(days: settings.repetitionWindowDays));
+    final historyEnd = currentMeal.date.add(const Duration(days: 1));
+    final existingMeals = await ref.read(plannerRepositoryProvider).getMealsInRange(historyStart, historyEnd);
+
+    final rejected = <(DateTime, MealSlot), Set<String>>{};
+    if (currentMeal.recipeId != null) {
+      rejected[(AppDateUtils.dateOnly(currentMeal.date), slot)] = {currentMeal.recipeId!};
+    }
+
+    final req = GenerationRequest(
+      startDate: currentMeal.date,
+      dayCount: 1,
+      slotsToGenerate: {slot},
+      overwriteUnlocked: true,
+      existingMeals: existingMeals,
+      recipes: recipes,
+      inventory: inventory,
+      shopSchedule: schedule,
+      settings: settings,
+      now: now,
+      mealTimes: mealTimes,
+      random: Random(),
+      rejectedByCell: rejected,
+      restrictToCells: {(AppDateUtils.dateOnly(currentMeal.date), slot)},
+    );
+
+    final res = generateMealPlan(req);
+    if (res.proposals.isEmpty) return;
+    final newProp = res.proposals.first;
+
+    final repo = ref.read(plannerRepositoryProvider);
+    final previousMeal = currentMeal;
+
+    final updatedMeal = currentMeal.copyWith(
+      recipeId: newProp.recipeId,
+      clearRecipeId: newProp.recipeId == null,
+    );
+    await repo.saveMeal(updatedMeal);
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Buňka byla přegenerována.'),
+          action: SnackBarAction(
+            label: 'Zpět',
+            onPressed: () => repo.saveMeal(previousMeal),
+          ),
+        ),
+      );
+    }
+  }
 
   Future<void> _handleInventoryDeduction(
     BuildContext context,
@@ -428,7 +557,6 @@ class _MealSlotRow extends ConsumerWidget {
     final inventoryRepo = ref.read(inventoryRepositoryProvider);
     final inventory = await inventoryRepo.getItems();
 
-    // Scale ingredients by meal servings ratio
     final scaledIngredients = recipe.ingredients.map((ing) {
       return ing.copyWith(amount: ing.amount * scalingFactor);
     }).toList();
@@ -599,6 +727,13 @@ class _MealSlotRow extends ConsumerWidget {
                 ),
               ),
             if (currentMeal != null) ...[
+              if (!currentMeal.locked && !isPast)
+                IconButton(
+                  tooltip: AppStrings.rerollAction,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _rerollSlot(context, ref, currentMeal),
+                ),
               IconButton(
                 tooltip: AppStrings.editSlotTooltip,
                 icon: const Icon(Icons.edit_outlined, size: 18),

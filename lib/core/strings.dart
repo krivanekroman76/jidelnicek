@@ -220,6 +220,39 @@ abstract final class AppStrings {
   static const String deductIngredientsAction = 'Odečíst';
   static const String skipDeductionAction = 'Přeskočit';
 
+  // Generator
+  static const String generatorSettingsTitle = 'Plán dnů';
+  static const String generatorSettingsSubtitle =
+      'Nastavení generátoru jídelníčku a režimů dnů';
+  static const String repetitionWindowLabel = 'Okno pro opakování (dny)';
+  static const String modeNormal = 'Normální';
+  static const String modeConservative = 'Konzervativní (šablona)';
+  static const String modeExperimental = 'Experimentální';
+  static const String generateMealPlanButton = 'Generovat jídelníček';
+  static const String generateDialogTitle = 'Generovat jídelníček';
+  static const String startDateLabel = 'Počáteční datum';
+  static const String length1Day = '1 den';
+  static const String length7Days = '7 dní';
+  static const String length30Days = '30 dní';
+  static const String overwriteUnlockedLabel = 'Přepsat nezamčená jídla';
+  static const String previewTitle = 'Návrh jídelníčku';
+  static const String reasonTemplate = 'Šablona';
+  static const String reasonExperiment = 'Experiment';
+  static const String reasonNormal = 'Normální';
+  static const String reasonFromInventory = 'Ze skladu';
+  static const String reasonNone = 'Bez receptu';
+  static const String applyProposal = 'Použít';
+  static const String regerateAll = 'Přegenerovat vše';
+  static const String regenerateSelected = 'Přegenerovat vybrané';
+  static const String rerollAction = 'Přegenerovat';
+
+  // Shopping Purchase Editing
+  static const String editPurchasedAmount = 'Upravit množství';
+  static const String purchasedAmountLabel = 'Nakupované množství';
+  static const String confirmPurchaseTitle = 'Potvrdit nakoupené položky';
+  static const String confirmPurchaseSubtitle =
+      'Upravte množství položek, které se po nákupu přidají do skladu:';
+
   // Export / Import
   static const String exportRecipes = 'Exportovat recepty';
   static const String importRecipes = 'Importovat recepty';

@@ -6,19 +6,21 @@ A modern meal planning, recipe management, and smart shopping application built 
 
 ## Implemented Features
 
-- **Weekly Meal Planner**: 5 meal slots per day with custom titles or recipe selection, meal locking, and past meal status checks.
+- **Weekly Meal Planner**: 5 meal slots per day with custom titles or recipe selection, meal locking, past meal status checks, servings adjustment, and per-row re-roll.
 - **Recipe Management**: Create, edit, search, and view detailed recipes with ingredients, steps, timings, and servings.
+- **Meal Plan Generator**:
+  - Configurable Day Modes (`normal`, `conservative` with template pools, `experimental` for untried recipes).
+  - Repetition window settings and preview screen with reason chips, warnings, multi-select re-roll, and manual recipe picker.
 - **Day Highlighting & Shop Closures**:
   - Highlights today and tomorrow with custom color tints and badges.
-  - Configurable shop schedule for regular closed weekdays and specific closed dates.
-  - Czech public holidays preset (including Easter-based Good Friday and Easter Monday).
+  - Configurable shop schedule for regular closed weekdays, specific closed dates, and Czech public holidays preset.
 - **Meal Timing & Outcome Tracking**:
   - Configurable meal end times per slot with time pickers.
   - "Povedlo se" outcome checkbox on planner rows, enabled after meal end time.
   - Automatic recipe completion (`cooked = true`) and pantry inventory deduction (Ask / Always / Never).
 - **Inventory (Sklad) & Smart Shopping List**:
   - Pantry inventory tracking with quick amount adjustments and search.
-  - Smart shopping list that ignores past meals, groups items by urgency with color-coded bars, and separates fully-stocked items under "Máš doma".
+  - Smart shopping list that ignores past meals, groups items by urgency with color-coded bars, separates fully-stocked items under "Máš doma", and scales ingredients by meal servings.
   - Late shopping warnings and "Nakoupeno" batch inventory transfer.
 - **Recipe Export & Import**:
   - Export recipes into standard JSON format with selective export.
@@ -28,7 +30,6 @@ A modern meal planning, recipe management, and smart shopping application built 
 
 ## Planned Features
 
-- **AI Meal Suggestion Generator**: Intelligent meal recommendations based on available inventory and preferences.
 - **Firebase Sign-in with Google**: Cloud authentication and synchronization across devices.
 - **Family Sharing**: Real-time collaborative meal planning and shopping lists with family members.
 
@@ -50,12 +51,10 @@ For a detailed overview of project structure, naming conventions, repository wir
 
 ---
 
-## What's New in 0.3.0
+## What's New in 0.4.0
 
-- Added configurable meal end times and `isMealPast` timing checks.
-- Added "Povedlo se" checkboxes on planner rows with automatic recipe completion and inventory deduction (Ask/Always/Never) protected against double-deduction.
-- Enhanced shopping list with urgency classification, color-coded urgency side-bars, grouped headers, and "Máš doma" stock section.
-- Past meals and past shopping ranges are automatically filtered out.
+- **Intelligent Meal Plan Generator**: Added day modes (`normal`, `conservative` template pools, `experimental` untried recipes), repetition windows, generator configuration dialog, draft preview screen, and per-row planner re-rolls with Undo.
+- **Servings Scaling**: Added per-meal servings adjustment in the planner and automatic scaling in shopping needs calculation.
 
 ---
 

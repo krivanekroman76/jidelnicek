@@ -15,7 +15,7 @@ import '../domain/shopping_range.dart';
 import '../domain/shopping_urgency.dart';
 
 /// Displays computed shopping needs with urgency grouping, color-coded urgency bars,
-/// "Máš doma" stock section, and collapsible legend.
+/// "Máš doma" stock section, and editable purchased amounts for inventory transfer.
 class ShoppingScreen extends ConsumerStatefulWidget {
   const ShoppingScreen({super.key});
 
@@ -25,6 +25,66 @@ class ShoppingScreen extends ConsumerStatefulWidget {
 
 class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
   bool _legendExpanded = false;
+  final Map<String, double> _editedAmounts = {};
+
+  double _getEffectiveAmount(ShoppingNeedLine line) {
+    final id = aggregatedItemId(
+      UnitConverter.normalizeName(line.name),
+      line.unit.name,
+    );
+    return _editedAmounts[id] ?? (line.toBuy > 0 ? line.toBuy : line.needed);
+  }
+
+  Future<void> _editAmount(
+    BuildContext context,
+    ShoppingNeedLine line,
+  ) async {
+    final id = aggregatedItemId(
+      UnitConverter.normalizeName(line.name),
+      line.unit.name,
+    );
+    final currentVal = _getEffectiveAmount(line);
+    final controller =
+        TextEditingController(text: NumberUtils.formatAmount(currentVal));
+
+    final result = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${AppStrings.editPurchasedAmount}: ${line.name}'),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: AppStrings.purchasedAmountLabel,
+            suffixText: line.unit.label,
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(null),
+            child: const Text(AppStrings.cancel),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final val = double.tryParse(
+                    controller.text.replaceAll(',', '.'),
+                  ) ??
+                  currentVal;
+              Navigator.of(dialogContext).pop(val);
+            },
+            child: const Text(AppStrings.save),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null) {
+      setState(() {
+        _editedAmounts[id] = result;
+      });
+    }
+  }
 
   Future<void> _markPurchased(
     BuildContext context,
@@ -43,11 +103,22 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
 
     if (checkedLines.isEmpty) return;
 
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => _ConfirmPurchaseDialog(
+        checkedLines: checkedLines,
+        editedAmounts: _editedAmounts,
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
     final inventoryItems = checkedLines.map((line) {
+      final amount = _getEffectiveAmount(line);
       return InventoryItem(
         id: IdGenerator.nextId(),
         name: line.name,
-        amount: line.toBuy,
+        amount: amount,
         unit: line.unit,
         updatedAt: DateTime.now(),
       );
@@ -57,6 +128,10 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         .read(inventoryRepositoryProvider)
         .addPurchasedItems(inventoryItems);
     await ref.read(shoppingRepositoryProvider).clearChecked();
+
+    setState(() {
+      _editedAmounts.clear();
+    });
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -69,9 +144,15 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     }
   }
 
-  Color _urgencyColor(BuildContext context, ShoppingUrgency urgency, bool isLate) {
+  Color _urgencyColor(
+    BuildContext context,
+    ShoppingUrgency urgency,
+    bool isLate,
+  ) {
     final theme = Theme.of(context);
-    if (isLate || urgency == ShoppingUrgency.today || urgency == ShoppingUrgency.tomorrow) {
+    if (isLate ||
+        urgency == ShoppingUrgency.today ||
+        urgency == ShoppingUrgency.tomorrow) {
       return theme.colorScheme.error;
     }
     if (urgency == ShoppingUrgency.thisWeek) {
@@ -87,7 +168,9 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     if (isLate) return AppStrings.groupLate;
     return switch (urgency) {
       ShoppingUrgency.late => AppStrings.groupLate,
-      ShoppingUrgency.today || ShoppingUrgency.tomorrow => AppStrings.groupTodayTomorrow,
+      ShoppingUrgency.today ||
+      ShoppingUrgency.tomorrow =>
+        AppStrings.groupTodayTomorrow,
       ShoppingUrgency.thisWeek => AppStrings.groupThisWeek,
       ShoppingUrgency.thisMonth => AppStrings.groupThisMonth,
       ShoppingUrgency.later => AppStrings.groupLater,
@@ -122,7 +205,6 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
 
     final theme = Theme.of(context);
 
-    // Group toBuy lines by urgency category
     final grouped = <String, List<ShoppingNeedLine>>{};
     for (final line in toBuyLines) {
       final key = _urgencyLabel(line.urgency, line.isLate);
@@ -146,7 +228,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
               onPressed: () =>
                   _markPurchased(context, ref, allLines, checkedIds),
               icon: const Icon(Icons.inventory),
-              label: const Text(AppStrings.markPurchased),
+              label: Text(AppStrings.markPurchased),
             ),
             const SizedBox(width: 8),
             IconButton(
@@ -246,7 +328,8 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                   children: [
                     _LegendItem(
                       color: theme.colorScheme.error,
-                      label: '${AppStrings.groupLate} / ${AppStrings.groupTodayTomorrow}',
+                      label:
+                          '${AppStrings.groupLate} / ${AppStrings.groupTodayTomorrow}',
                     ),
                     _LegendItem(
                       color: theme.colorScheme.tertiary,
@@ -335,6 +418,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                                 _ShoppingItemCard(
                                   line: line,
                                   checkedIds: checkedIds,
+                                  effectiveAmount: _getEffectiveAmount(line),
                                   urgencyColor: _urgencyColor(
                                     context,
                                     line.urgency,
@@ -351,13 +435,14 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                                           ShoppingItem(
                                             id: id,
                                             name: line.name,
-                                            amount: line.toBuy,
+                                            amount: _getEffectiveAmount(line),
                                             unit: line.unit,
                                             checked: val ?? false,
                                             sourceDate: line.firstNeededDate,
                                           ),
                                         );
                                   },
+                                  onEdit: () => _editAmount(context, line),
                                 ),
                             ],
                           if (inStockLines.isNotEmpty) ...[
@@ -421,14 +506,18 @@ class _ShoppingItemCard extends StatelessWidget {
   const _ShoppingItemCard({
     required this.line,
     required this.checkedIds,
+    required this.effectiveAmount,
     required this.urgencyColor,
     required this.onChanged,
+    required this.onEdit,
   });
 
   final ShoppingNeedLine line;
   final Set<String> checkedIds;
+  final double effectiveAmount;
   final Color urgencyColor;
   final ValueChanged<bool?> onChanged;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -438,8 +527,8 @@ class _ShoppingItemCard extends StatelessWidget {
       line.unit.name,
     );
     final isChecked = checkedIds.contains(id);
-    final toBuyLabel =
-        '${NumberUtils.formatAmount(line.toBuy)} ${line.unit.label}';
+    final amountLabel =
+        '${NumberUtils.formatAmount(effectiveAmount)} ${line.unit.label}';
     final neededLabel =
         '${NumberUtils.formatAmount(line.needed)} ${line.unit.label}';
     final inStockLabel =
@@ -455,16 +544,28 @@ class _ShoppingItemCard extends StatelessWidget {
               child: CheckboxListTile(
                 value: isChecked,
                 onChanged: onChanged,
-                title: Text(
-                  line.name,
-                  style: isChecked
-                      ? TextStyle(
-                          decoration: TextDecoration.lineThrough,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        )
-                      : theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                title: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        line.name,
+                        style: isChecked
+                            ? TextStyle(
+                                decoration: TextDecoration.lineThrough,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              )
+                            : theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: AppStrings.editPurchasedAmount,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onEdit,
+                    ),
+                  ],
                 ),
                 subtitle: Wrap(
                   spacing: 8,
@@ -506,7 +607,7 @@ class _ShoppingItemCard extends StatelessWidget {
                   ],
                 ),
                 secondary: Text(
-                  toBuyLabel,
+                  amountLabel,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: urgencyColor,
@@ -518,6 +619,131 @@ class _ShoppingItemCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ConfirmPurchaseDialog extends StatefulWidget {
+  const _ConfirmPurchaseDialog({
+    required this.checkedLines,
+    required this.editedAmounts,
+  });
+
+  final List<ShoppingNeedLine> checkedLines;
+  final Map<String, double> editedAmounts;
+
+  @override
+  State<_ConfirmPurchaseDialog> createState() => _ConfirmPurchaseDialogState();
+}
+
+class _ConfirmPurchaseDialogState extends State<_ConfirmPurchaseDialog> {
+  late final Map<String, TextEditingController> _controllers;
+
+  @override
+  void initState() {
+    super.initState();
+    _controllers = {
+      for (final line in widget.checkedLines)
+        aggregatedItemId(
+          UnitConverter.normalizeName(line.name),
+          line.unit.name,
+        ): TextEditingController(
+          text: NumberUtils.formatAmount(
+            widget.editedAmounts[aggregatedItemId(
+                  UnitConverter.normalizeName(line.name),
+                  line.unit.name,
+                )] ??
+                (line.toBuy > 0 ? line.toBuy : line.needed),
+          ),
+        ),
+    };
+  }
+
+  @override
+  void dispose() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(AppStrings.confirmPurchaseTitle),
+      content: SizedBox(
+        width: 425,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(AppStrings.confirmPurchaseSubtitle),
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: widget.checkedLines.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final line = widget.checkedLines[index];
+                  final id = aggregatedItemId(
+                    UnitConverter.normalizeName(line.name),
+                    line.unit.name,
+                  );
+                  final controller = _controllers[id]!;
+
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            line.name,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 100,
+                          child: TextField(
+                            controller: controller,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              suffixText: line.unit.label,
+                            ),
+                            onChanged: (val) {
+                              final parsed = double.tryParse(
+                                val.replaceAll(',', '.'),
+                              );
+                              if (parsed != null) {
+                                widget.editedAmounts[id] = parsed;
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text(AppStrings.cancel),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text(AppStrings.markPurchased),
+        ),
+      ],
     );
   }
 }

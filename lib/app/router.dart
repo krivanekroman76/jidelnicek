@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/family/presentation/family_screen.dart';
+import '../features/generator/presentation/generator_settings_screen.dart';
 import '../features/inventory/presentation/inventory_screen.dart';
 import '../features/planner/presentation/planner_screen.dart';
 import '../features/recipes/presentation/recipe_detail_screen.dart';
@@ -84,6 +85,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               child: SettingsScreen(),
             ),
             routes: [
+              GoRoute(
+                path: 'generator',
+                builder: (context, state) => const GeneratorSettingsScreen(),
+              ),
               GoRoute(
                 path: 'shop-schedule',
                 builder: (context, state) => const ShopScheduleScreen(),

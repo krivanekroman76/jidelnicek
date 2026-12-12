@@ -80,6 +80,16 @@ class SettingsScreen extends ConsumerWidget {
         children: [
           Card(
             child: ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text(AppStrings.generatorSettingsTitle),
+              subtitle: const Text(AppStrings.generatorSettingsSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/settings/generator'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
               leading: const Icon(Icons.store_outlined),
               title: const Text(AppStrings.shopScheduleTitle),
               subtitle: const Text(AppStrings.shopScheduleSubtitle),

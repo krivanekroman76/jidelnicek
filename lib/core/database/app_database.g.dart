@@ -4084,6 +4084,725 @@ class AppSettingsCompanion extends UpdateCompanion<AppSettingRow> {
   }
 }
 
+class $GeneratorSettingsTablesTable extends GeneratorSettingsTables
+    with TableInfo<$GeneratorSettingsTablesTable, GeneratorSettingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GeneratorSettingsTablesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repetitionWindowDaysMeta =
+      const VerificationMeta('repetitionWindowDays');
+  @override
+  late final GeneratedColumn<int> repetitionWindowDays = GeneratedColumn<int>(
+    'repetition_window_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, repetitionWindowDays];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'generator_settings_tables';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GeneratorSettingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('repetition_window_days')) {
+      context.handle(
+        _repetitionWindowDaysMeta,
+        repetitionWindowDays.isAcceptableOrUnknown(
+          data['repetition_window_days']!,
+          _repetitionWindowDaysMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_repetitionWindowDaysMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GeneratorSettingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GeneratorSettingRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      repetitionWindowDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}repetition_window_days'],
+      )!,
+    );
+  }
+
+  @override
+  $GeneratorSettingsTablesTable createAlias(String alias) {
+    return $GeneratorSettingsTablesTable(attachedDatabase, alias);
+  }
+}
+
+class GeneratorSettingRow extends DataClass
+    implements Insertable<GeneratorSettingRow> {
+  final int id;
+  final int repetitionWindowDays;
+  const GeneratorSettingRow({
+    required this.id,
+    required this.repetitionWindowDays,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['repetition_window_days'] = Variable<int>(repetitionWindowDays);
+    return map;
+  }
+
+  GeneratorSettingsTablesCompanion toCompanion(bool nullToAbsent) {
+    return GeneratorSettingsTablesCompanion(
+      id: Value(id),
+      repetitionWindowDays: Value(repetitionWindowDays),
+    );
+  }
+
+  factory GeneratorSettingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GeneratorSettingRow(
+      id: serializer.fromJson<int>(json['id']),
+      repetitionWindowDays: serializer.fromJson<int>(
+        json['repetitionWindowDays'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'repetitionWindowDays': serializer.toJson<int>(repetitionWindowDays),
+    };
+  }
+
+  GeneratorSettingRow copyWith({int? id, int? repetitionWindowDays}) =>
+      GeneratorSettingRow(
+        id: id ?? this.id,
+        repetitionWindowDays: repetitionWindowDays ?? this.repetitionWindowDays,
+      );
+  GeneratorSettingRow copyWithCompanion(GeneratorSettingsTablesCompanion data) {
+    return GeneratorSettingRow(
+      id: data.id.present ? data.id.value : this.id,
+      repetitionWindowDays: data.repetitionWindowDays.present
+          ? data.repetitionWindowDays.value
+          : this.repetitionWindowDays,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GeneratorSettingRow(')
+          ..write('id: $id, ')
+          ..write('repetitionWindowDays: $repetitionWindowDays')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, repetitionWindowDays);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GeneratorSettingRow &&
+          other.id == this.id &&
+          other.repetitionWindowDays == this.repetitionWindowDays);
+}
+
+class GeneratorSettingsTablesCompanion
+    extends UpdateCompanion<GeneratorSettingRow> {
+  final Value<int> id;
+  final Value<int> repetitionWindowDays;
+  const GeneratorSettingsTablesCompanion({
+    this.id = const Value.absent(),
+    this.repetitionWindowDays = const Value.absent(),
+  });
+  GeneratorSettingsTablesCompanion.insert({
+    this.id = const Value.absent(),
+    required int repetitionWindowDays,
+  }) : repetitionWindowDays = Value(repetitionWindowDays);
+  static Insertable<GeneratorSettingRow> custom({
+    Expression<int>? id,
+    Expression<int>? repetitionWindowDays,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (repetitionWindowDays != null)
+        'repetition_window_days': repetitionWindowDays,
+    });
+  }
+
+  GeneratorSettingsTablesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? repetitionWindowDays,
+  }) {
+    return GeneratorSettingsTablesCompanion(
+      id: id ?? this.id,
+      repetitionWindowDays: repetitionWindowDays ?? this.repetitionWindowDays,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (repetitionWindowDays.present) {
+      map['repetition_window_days'] = Variable<int>(repetitionWindowDays.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GeneratorSettingsTablesCompanion(')
+          ..write('id: $id, ')
+          ..write('repetitionWindowDays: $repetitionWindowDays')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GeneratorDayProfilesTablesTable extends GeneratorDayProfilesTables
+    with TableInfo<$GeneratorDayProfilesTablesTable, GeneratorDayProfileRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GeneratorDayProfilesTablesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _weekdayMeta = const VerificationMeta(
+    'weekday',
+  );
+  @override
+  late final GeneratedColumn<int> weekday = GeneratedColumn<int>(
+    'weekday',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modeMeta = const VerificationMeta('mode');
+  @override
+  late final GeneratedColumn<String> mode = GeneratedColumn<String>(
+    'mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [weekday, mode];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'generator_day_profiles_tables';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GeneratorDayProfileRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('weekday')) {
+      context.handle(
+        _weekdayMeta,
+        weekday.isAcceptableOrUnknown(data['weekday']!, _weekdayMeta),
+      );
+    }
+    if (data.containsKey('mode')) {
+      context.handle(
+        _modeMeta,
+        mode.isAcceptableOrUnknown(data['mode']!, _modeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {weekday};
+  @override
+  GeneratorDayProfileRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GeneratorDayProfileRow(
+      weekday: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekday'],
+      )!,
+      mode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mode'],
+      )!,
+    );
+  }
+
+  @override
+  $GeneratorDayProfilesTablesTable createAlias(String alias) {
+    return $GeneratorDayProfilesTablesTable(attachedDatabase, alias);
+  }
+}
+
+class GeneratorDayProfileRow extends DataClass
+    implements Insertable<GeneratorDayProfileRow> {
+  final int weekday;
+  final String mode;
+  const GeneratorDayProfileRow({required this.weekday, required this.mode});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['weekday'] = Variable<int>(weekday);
+    map['mode'] = Variable<String>(mode);
+    return map;
+  }
+
+  GeneratorDayProfilesTablesCompanion toCompanion(bool nullToAbsent) {
+    return GeneratorDayProfilesTablesCompanion(
+      weekday: Value(weekday),
+      mode: Value(mode),
+    );
+  }
+
+  factory GeneratorDayProfileRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GeneratorDayProfileRow(
+      weekday: serializer.fromJson<int>(json['weekday']),
+      mode: serializer.fromJson<String>(json['mode']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'weekday': serializer.toJson<int>(weekday),
+      'mode': serializer.toJson<String>(mode),
+    };
+  }
+
+  GeneratorDayProfileRow copyWith({int? weekday, String? mode}) =>
+      GeneratorDayProfileRow(
+        weekday: weekday ?? this.weekday,
+        mode: mode ?? this.mode,
+      );
+  GeneratorDayProfileRow copyWithCompanion(
+    GeneratorDayProfilesTablesCompanion data,
+  ) {
+    return GeneratorDayProfileRow(
+      weekday: data.weekday.present ? data.weekday.value : this.weekday,
+      mode: data.mode.present ? data.mode.value : this.mode,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GeneratorDayProfileRow(')
+          ..write('weekday: $weekday, ')
+          ..write('mode: $mode')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(weekday, mode);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GeneratorDayProfileRow &&
+          other.weekday == this.weekday &&
+          other.mode == this.mode);
+}
+
+class GeneratorDayProfilesTablesCompanion
+    extends UpdateCompanion<GeneratorDayProfileRow> {
+  final Value<int> weekday;
+  final Value<String> mode;
+  const GeneratorDayProfilesTablesCompanion({
+    this.weekday = const Value.absent(),
+    this.mode = const Value.absent(),
+  });
+  GeneratorDayProfilesTablesCompanion.insert({
+    this.weekday = const Value.absent(),
+    required String mode,
+  }) : mode = Value(mode);
+  static Insertable<GeneratorDayProfileRow> custom({
+    Expression<int>? weekday,
+    Expression<String>? mode,
+  }) {
+    return RawValuesInsertable({
+      if (weekday != null) 'weekday': weekday,
+      if (mode != null) 'mode': mode,
+    });
+  }
+
+  GeneratorDayProfilesTablesCompanion copyWith({
+    Value<int>? weekday,
+    Value<String>? mode,
+  }) {
+    return GeneratorDayProfilesTablesCompanion(
+      weekday: weekday ?? this.weekday,
+      mode: mode ?? this.mode,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (weekday.present) {
+      map['weekday'] = Variable<int>(weekday.value);
+    }
+    if (mode.present) {
+      map['mode'] = Variable<String>(mode.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GeneratorDayProfilesTablesCompanion(')
+          ..write('weekday: $weekday, ')
+          ..write('mode: $mode')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $GeneratorTemplatesTablesTable extends GeneratorTemplatesTables
+    with TableInfo<$GeneratorTemplatesTablesTable, GeneratorTemplateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GeneratorTemplatesTablesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _weekdayMeta = const VerificationMeta(
+    'weekday',
+  );
+  @override
+  late final GeneratedColumn<int> weekday = GeneratedColumn<int>(
+    'weekday',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _slotMeta = const VerificationMeta('slot');
+  @override
+  late final GeneratedColumn<String> slot = GeneratedColumn<String>(
+    'slot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recipeIdMeta = const VerificationMeta(
+    'recipeId',
+  );
+  @override
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
+    'recipe_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, weekday, slot, recipeId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'generator_templates_tables';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GeneratorTemplateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('weekday')) {
+      context.handle(
+        _weekdayMeta,
+        weekday.isAcceptableOrUnknown(data['weekday']!, _weekdayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weekdayMeta);
+    }
+    if (data.containsKey('slot')) {
+      context.handle(
+        _slotMeta,
+        slot.isAcceptableOrUnknown(data['slot']!, _slotMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_slotMeta);
+    }
+    if (data.containsKey('recipe_id')) {
+      context.handle(
+        _recipeIdMeta,
+        recipeId.isAcceptableOrUnknown(data['recipe_id']!, _recipeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recipeIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GeneratorTemplateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GeneratorTemplateRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      weekday: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekday'],
+      )!,
+      slot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}slot'],
+      )!,
+      recipeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recipe_id'],
+      )!,
+    );
+  }
+
+  @override
+  $GeneratorTemplatesTablesTable createAlias(String alias) {
+    return $GeneratorTemplatesTablesTable(attachedDatabase, alias);
+  }
+}
+
+class GeneratorTemplateRow extends DataClass
+    implements Insertable<GeneratorTemplateRow> {
+  final int id;
+  final int weekday;
+  final String slot;
+  final String recipeId;
+  const GeneratorTemplateRow({
+    required this.id,
+    required this.weekday,
+    required this.slot,
+    required this.recipeId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['weekday'] = Variable<int>(weekday);
+    map['slot'] = Variable<String>(slot);
+    map['recipe_id'] = Variable<String>(recipeId);
+    return map;
+  }
+
+  GeneratorTemplatesTablesCompanion toCompanion(bool nullToAbsent) {
+    return GeneratorTemplatesTablesCompanion(
+      id: Value(id),
+      weekday: Value(weekday),
+      slot: Value(slot),
+      recipeId: Value(recipeId),
+    );
+  }
+
+  factory GeneratorTemplateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GeneratorTemplateRow(
+      id: serializer.fromJson<int>(json['id']),
+      weekday: serializer.fromJson<int>(json['weekday']),
+      slot: serializer.fromJson<String>(json['slot']),
+      recipeId: serializer.fromJson<String>(json['recipeId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'weekday': serializer.toJson<int>(weekday),
+      'slot': serializer.toJson<String>(slot),
+      'recipeId': serializer.toJson<String>(recipeId),
+    };
+  }
+
+  GeneratorTemplateRow copyWith({
+    int? id,
+    int? weekday,
+    String? slot,
+    String? recipeId,
+  }) => GeneratorTemplateRow(
+    id: id ?? this.id,
+    weekday: weekday ?? this.weekday,
+    slot: slot ?? this.slot,
+    recipeId: recipeId ?? this.recipeId,
+  );
+  GeneratorTemplateRow copyWithCompanion(
+    GeneratorTemplatesTablesCompanion data,
+  ) {
+    return GeneratorTemplateRow(
+      id: data.id.present ? data.id.value : this.id,
+      weekday: data.weekday.present ? data.weekday.value : this.weekday,
+      slot: data.slot.present ? data.slot.value : this.slot,
+      recipeId: data.recipeId.present ? data.recipeId.value : this.recipeId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GeneratorTemplateRow(')
+          ..write('id: $id, ')
+          ..write('weekday: $weekday, ')
+          ..write('slot: $slot, ')
+          ..write('recipeId: $recipeId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, weekday, slot, recipeId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GeneratorTemplateRow &&
+          other.id == this.id &&
+          other.weekday == this.weekday &&
+          other.slot == this.slot &&
+          other.recipeId == this.recipeId);
+}
+
+class GeneratorTemplatesTablesCompanion
+    extends UpdateCompanion<GeneratorTemplateRow> {
+  final Value<int> id;
+  final Value<int> weekday;
+  final Value<String> slot;
+  final Value<String> recipeId;
+  const GeneratorTemplatesTablesCompanion({
+    this.id = const Value.absent(),
+    this.weekday = const Value.absent(),
+    this.slot = const Value.absent(),
+    this.recipeId = const Value.absent(),
+  });
+  GeneratorTemplatesTablesCompanion.insert({
+    this.id = const Value.absent(),
+    required int weekday,
+    required String slot,
+    required String recipeId,
+  }) : weekday = Value(weekday),
+       slot = Value(slot),
+       recipeId = Value(recipeId);
+  static Insertable<GeneratorTemplateRow> custom({
+    Expression<int>? id,
+    Expression<int>? weekday,
+    Expression<String>? slot,
+    Expression<String>? recipeId,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (weekday != null) 'weekday': weekday,
+      if (slot != null) 'slot': slot,
+      if (recipeId != null) 'recipe_id': recipeId,
+    });
+  }
+
+  GeneratorTemplatesTablesCompanion copyWith({
+    Value<int>? id,
+    Value<int>? weekday,
+    Value<String>? slot,
+    Value<String>? recipeId,
+  }) {
+    return GeneratorTemplatesTablesCompanion(
+      id: id ?? this.id,
+      weekday: weekday ?? this.weekday,
+      slot: slot ?? this.slot,
+      recipeId: recipeId ?? this.recipeId,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (weekday.present) {
+      map['weekday'] = Variable<int>(weekday.value);
+    }
+    if (slot.present) {
+      map['slot'] = Variable<String>(slot.value);
+    }
+    if (recipeId.present) {
+      map['recipe_id'] = Variable<String>(recipeId.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GeneratorTemplatesTablesCompanion(')
+          ..write('id: $id, ')
+          ..write('weekday: $weekday, ')
+          ..write('slot: $slot, ')
+          ..write('recipeId: $recipeId')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4100,6 +4819,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $InventoryItemsTable inventoryItems = $InventoryItemsTable(this);
   late final $MealEndTimesTable mealEndTimes = $MealEndTimesTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $GeneratorSettingsTablesTable generatorSettingsTables =
+      $GeneratorSettingsTablesTable(this);
+  late final $GeneratorDayProfilesTablesTable generatorDayProfilesTables =
+      $GeneratorDayProfilesTablesTable(this);
+  late final $GeneratorTemplatesTablesTable generatorTemplatesTables =
+      $GeneratorTemplatesTablesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4115,6 +4840,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     inventoryItems,
     mealEndTimes,
     appSettings,
+    generatorSettingsTables,
+    generatorDayProfilesTables,
+    generatorTemplatesTables,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -7002,6 +7730,514 @@ typedef $$AppSettingsTableProcessedTableManager =
       AppSettingRow,
       PrefetchHooks Function()
     >;
+typedef $$GeneratorSettingsTablesTableCreateCompanionBuilder =
+    GeneratorSettingsTablesCompanion Function({
+      Value<int> id,
+      required int repetitionWindowDays,
+    });
+typedef $$GeneratorSettingsTablesTableUpdateCompanionBuilder =
+    GeneratorSettingsTablesCompanion Function({
+      Value<int> id,
+      Value<int> repetitionWindowDays,
+    });
+
+class $$GeneratorSettingsTablesTableFilterComposer
+    extends Composer<_$AppDatabase, $GeneratorSettingsTablesTable> {
+  $$GeneratorSettingsTablesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get repetitionWindowDays => $composableBuilder(
+    column: $table.repetitionWindowDays,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GeneratorSettingsTablesTableOrderingComposer
+    extends Composer<_$AppDatabase, $GeneratorSettingsTablesTable> {
+  $$GeneratorSettingsTablesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get repetitionWindowDays => $composableBuilder(
+    column: $table.repetitionWindowDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GeneratorSettingsTablesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GeneratorSettingsTablesTable> {
+  $$GeneratorSettingsTablesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get repetitionWindowDays => $composableBuilder(
+    column: $table.repetitionWindowDays,
+    builder: (column) => column,
+  );
+}
+
+class $$GeneratorSettingsTablesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GeneratorSettingsTablesTable,
+          GeneratorSettingRow,
+          $$GeneratorSettingsTablesTableFilterComposer,
+          $$GeneratorSettingsTablesTableOrderingComposer,
+          $$GeneratorSettingsTablesTableAnnotationComposer,
+          $$GeneratorSettingsTablesTableCreateCompanionBuilder,
+          $$GeneratorSettingsTablesTableUpdateCompanionBuilder,
+          (
+            GeneratorSettingRow,
+            BaseReferences<
+              _$AppDatabase,
+              $GeneratorSettingsTablesTable,
+              GeneratorSettingRow
+            >,
+          ),
+          GeneratorSettingRow,
+          PrefetchHooks Function()
+        > {
+  $$GeneratorSettingsTablesTableTableManager(
+    _$AppDatabase db,
+    $GeneratorSettingsTablesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GeneratorSettingsTablesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$GeneratorSettingsTablesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$GeneratorSettingsTablesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> repetitionWindowDays = const Value.absent(),
+              }) => GeneratorSettingsTablesCompanion(
+                id: id,
+                repetitionWindowDays: repetitionWindowDays,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int repetitionWindowDays,
+              }) => GeneratorSettingsTablesCompanion.insert(
+                id: id,
+                repetitionWindowDays: repetitionWindowDays,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GeneratorSettingsTablesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GeneratorSettingsTablesTable,
+      GeneratorSettingRow,
+      $$GeneratorSettingsTablesTableFilterComposer,
+      $$GeneratorSettingsTablesTableOrderingComposer,
+      $$GeneratorSettingsTablesTableAnnotationComposer,
+      $$GeneratorSettingsTablesTableCreateCompanionBuilder,
+      $$GeneratorSettingsTablesTableUpdateCompanionBuilder,
+      (
+        GeneratorSettingRow,
+        BaseReferences<
+          _$AppDatabase,
+          $GeneratorSettingsTablesTable,
+          GeneratorSettingRow
+        >,
+      ),
+      GeneratorSettingRow,
+      PrefetchHooks Function()
+    >;
+typedef $$GeneratorDayProfilesTablesTableCreateCompanionBuilder =
+    GeneratorDayProfilesTablesCompanion Function({
+      Value<int> weekday,
+      required String mode,
+    });
+typedef $$GeneratorDayProfilesTablesTableUpdateCompanionBuilder =
+    GeneratorDayProfilesTablesCompanion Function({
+      Value<int> weekday,
+      Value<String> mode,
+    });
+
+class $$GeneratorDayProfilesTablesTableFilterComposer
+    extends Composer<_$AppDatabase, $GeneratorDayProfilesTablesTable> {
+  $$GeneratorDayProfilesTablesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mode => $composableBuilder(
+    column: $table.mode,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GeneratorDayProfilesTablesTableOrderingComposer
+    extends Composer<_$AppDatabase, $GeneratorDayProfilesTablesTable> {
+  $$GeneratorDayProfilesTablesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mode => $composableBuilder(
+    column: $table.mode,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GeneratorDayProfilesTablesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GeneratorDayProfilesTablesTable> {
+  $$GeneratorDayProfilesTablesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get weekday =>
+      $composableBuilder(column: $table.weekday, builder: (column) => column);
+
+  GeneratedColumn<String> get mode =>
+      $composableBuilder(column: $table.mode, builder: (column) => column);
+}
+
+class $$GeneratorDayProfilesTablesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GeneratorDayProfilesTablesTable,
+          GeneratorDayProfileRow,
+          $$GeneratorDayProfilesTablesTableFilterComposer,
+          $$GeneratorDayProfilesTablesTableOrderingComposer,
+          $$GeneratorDayProfilesTablesTableAnnotationComposer,
+          $$GeneratorDayProfilesTablesTableCreateCompanionBuilder,
+          $$GeneratorDayProfilesTablesTableUpdateCompanionBuilder,
+          (
+            GeneratorDayProfileRow,
+            BaseReferences<
+              _$AppDatabase,
+              $GeneratorDayProfilesTablesTable,
+              GeneratorDayProfileRow
+            >,
+          ),
+          GeneratorDayProfileRow,
+          PrefetchHooks Function()
+        > {
+  $$GeneratorDayProfilesTablesTableTableManager(
+    _$AppDatabase db,
+    $GeneratorDayProfilesTablesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GeneratorDayProfilesTablesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$GeneratorDayProfilesTablesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$GeneratorDayProfilesTablesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> weekday = const Value.absent(),
+                Value<String> mode = const Value.absent(),
+              }) => GeneratorDayProfilesTablesCompanion(
+                weekday: weekday,
+                mode: mode,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> weekday = const Value.absent(),
+                required String mode,
+              }) => GeneratorDayProfilesTablesCompanion.insert(
+                weekday: weekday,
+                mode: mode,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GeneratorDayProfilesTablesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GeneratorDayProfilesTablesTable,
+      GeneratorDayProfileRow,
+      $$GeneratorDayProfilesTablesTableFilterComposer,
+      $$GeneratorDayProfilesTablesTableOrderingComposer,
+      $$GeneratorDayProfilesTablesTableAnnotationComposer,
+      $$GeneratorDayProfilesTablesTableCreateCompanionBuilder,
+      $$GeneratorDayProfilesTablesTableUpdateCompanionBuilder,
+      (
+        GeneratorDayProfileRow,
+        BaseReferences<
+          _$AppDatabase,
+          $GeneratorDayProfilesTablesTable,
+          GeneratorDayProfileRow
+        >,
+      ),
+      GeneratorDayProfileRow,
+      PrefetchHooks Function()
+    >;
+typedef $$GeneratorTemplatesTablesTableCreateCompanionBuilder =
+    GeneratorTemplatesTablesCompanion Function({
+      Value<int> id,
+      required int weekday,
+      required String slot,
+      required String recipeId,
+    });
+typedef $$GeneratorTemplatesTablesTableUpdateCompanionBuilder =
+    GeneratorTemplatesTablesCompanion Function({
+      Value<int> id,
+      Value<int> weekday,
+      Value<String> slot,
+      Value<String> recipeId,
+    });
+
+class $$GeneratorTemplatesTablesTableFilterComposer
+    extends Composer<_$AppDatabase, $GeneratorTemplatesTablesTable> {
+  $$GeneratorTemplatesTablesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get slot => $composableBuilder(
+    column: $table.slot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recipeId => $composableBuilder(
+    column: $table.recipeId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GeneratorTemplatesTablesTableOrderingComposer
+    extends Composer<_$AppDatabase, $GeneratorTemplatesTablesTable> {
+  $$GeneratorTemplatesTablesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get slot => $composableBuilder(
+    column: $table.slot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recipeId => $composableBuilder(
+    column: $table.recipeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GeneratorTemplatesTablesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GeneratorTemplatesTablesTable> {
+  $$GeneratorTemplatesTablesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get weekday =>
+      $composableBuilder(column: $table.weekday, builder: (column) => column);
+
+  GeneratedColumn<String> get slot =>
+      $composableBuilder(column: $table.slot, builder: (column) => column);
+
+  GeneratedColumn<String> get recipeId =>
+      $composableBuilder(column: $table.recipeId, builder: (column) => column);
+}
+
+class $$GeneratorTemplatesTablesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GeneratorTemplatesTablesTable,
+          GeneratorTemplateRow,
+          $$GeneratorTemplatesTablesTableFilterComposer,
+          $$GeneratorTemplatesTablesTableOrderingComposer,
+          $$GeneratorTemplatesTablesTableAnnotationComposer,
+          $$GeneratorTemplatesTablesTableCreateCompanionBuilder,
+          $$GeneratorTemplatesTablesTableUpdateCompanionBuilder,
+          (
+            GeneratorTemplateRow,
+            BaseReferences<
+              _$AppDatabase,
+              $GeneratorTemplatesTablesTable,
+              GeneratorTemplateRow
+            >,
+          ),
+          GeneratorTemplateRow,
+          PrefetchHooks Function()
+        > {
+  $$GeneratorTemplatesTablesTableTableManager(
+    _$AppDatabase db,
+    $GeneratorTemplatesTablesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GeneratorTemplatesTablesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$GeneratorTemplatesTablesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$GeneratorTemplatesTablesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> weekday = const Value.absent(),
+                Value<String> slot = const Value.absent(),
+                Value<String> recipeId = const Value.absent(),
+              }) => GeneratorTemplatesTablesCompanion(
+                id: id,
+                weekday: weekday,
+                slot: slot,
+                recipeId: recipeId,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int weekday,
+                required String slot,
+                required String recipeId,
+              }) => GeneratorTemplatesTablesCompanion.insert(
+                id: id,
+                weekday: weekday,
+                slot: slot,
+                recipeId: recipeId,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GeneratorTemplatesTablesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GeneratorTemplatesTablesTable,
+      GeneratorTemplateRow,
+      $$GeneratorTemplatesTablesTableFilterComposer,
+      $$GeneratorTemplatesTablesTableOrderingComposer,
+      $$GeneratorTemplatesTablesTableAnnotationComposer,
+      $$GeneratorTemplatesTablesTableCreateCompanionBuilder,
+      $$GeneratorTemplatesTablesTableUpdateCompanionBuilder,
+      (
+        GeneratorTemplateRow,
+        BaseReferences<
+          _$AppDatabase,
+          $GeneratorTemplatesTablesTable,
+          GeneratorTemplateRow
+        >,
+      ),
+      GeneratorTemplateRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7026,4 +8262,20 @@ class $AppDatabaseManager {
       $$MealEndTimesTableTableManager(_db, _db.mealEndTimes);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$GeneratorSettingsTablesTableTableManager get generatorSettingsTables =>
+      $$GeneratorSettingsTablesTableTableManager(
+        _db,
+        _db.generatorSettingsTables,
+      );
+  $$GeneratorDayProfilesTablesTableTableManager
+  get generatorDayProfilesTables =>
+      $$GeneratorDayProfilesTablesTableTableManager(
+        _db,
+        _db.generatorDayProfilesTables,
+      );
+  $$GeneratorTemplatesTablesTableTableManager get generatorTemplatesTables =>
+      $$GeneratorTemplatesTablesTableTableManager(
+        _db,
+        _db.generatorTemplatesTables,
+      );
 }
