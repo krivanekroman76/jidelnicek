@@ -2,10 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_provider.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../inventory/data/inventory_providers.dart';
 import '../../planner/data/planner_providers.dart';
 import '../../recipes/data/recipe_providers.dart';
-import '../../recipes/domain/ingredient.dart';
-import '../../recipes/domain/recipe.dart';
+import '../../settings/data/meal_schedule_providers.dart';
+import '../../settings/data/shop_schedule_providers.dart';
+import '../../settings/domain/shop_schedule.dart';
+import '../domain/compute_shopping_needs.dart';
 import '../domain/shopping_item.dart';
 import '../domain/shopping_range.dart';
 import '../domain/shopping_repository.dart';
@@ -14,22 +17,39 @@ import 'drift_shopping_repository.dart';
 /// Deterministic prefix for aggregated shopping items stored in [ShoppingItems].
 const String aggregatedItemIdPrefix = 'agg:';
 
-/// Builds a deterministic ID for an aggregated ingredient key.
-String aggregatedItemId(String normalizedName, IngredientUnit unit) =>
-    '$aggregatedItemIdPrefix$normalizedName::${unit.name}';
+/// Builds a deterministic ID for a shopping need line key.
+String aggregatedItemId(String normalizedName, String unitName) =>
+    '$aggregatedItemIdPrefix$normalizedName::$unitName';
 
 /// Provides the active [ShoppingRepository] implementation.
-///
-/// Swap this provider's implementation when cloud sync (Firestore) is added.
 final shoppingRepositoryProvider = Provider<ShoppingRepository>((ref) {
   final db = ref.watch(appDatabaseProvider);
   return DriftShoppingRepository(db);
 });
 
-/// Streams all persisted shopping items.
+/// Streams all persisted shopping items (for keeping checked states).
 final shoppingItemsStreamProvider = StreamProvider<List<ShoppingItem>>((ref) {
   return ref.watch(shoppingRepositoryProvider).watchItems();
 });
+
+/// Holds state for whether to deduct current inventory from shopping needs.
+class DeductInventoryNotifier extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void toggle() {
+    state = !state;
+  }
+
+  void set(bool value) {
+    state = value;
+  }
+}
+
+final deductInventoryProvider =
+    NotifierProvider<DeductInventoryNotifier, bool>(
+  DeductInventoryNotifier.new,
+);
 
 /// Holds the active aggregation range mode (`day`, `week`, `month`).
 class ShoppingRangeNotifier extends Notifier<ShoppingRange> {
@@ -95,109 +115,59 @@ final shoppingDateRangeProvider = Provider<DateRange>((ref) {
   };
 });
 
-/// Aggregates ingredients of all planned meals within the active date range,
-/// merging items that share the same normalized name and [IngredientUnit],
-/// and preserving checked state persisted in [ShoppingRepository].
-final aggregatedShoppingItemsProvider =
-    Provider<AsyncValue<List<ShoppingItem>>>((ref) {
+/// Computes shopping needs for the active date range, subtracting inventory
+/// chronologically when [deductInventoryProvider] is enabled.
+final computedShoppingNeedsProvider =
+    Provider<AsyncValue<List<ShoppingNeedLine>>>((ref) {
   final dateRange = ref.watch(shoppingDateRangeProvider);
+  final now = ref.watch(nowProvider);
   final mealsAsync = ref.watch(mealsInRangeProvider(dateRange));
   final recipesAsync = ref.watch(recipesListProvider);
-  final storedItemsAsync = ref.watch(shoppingItemsStreamProvider);
+  final inventoryAsync = ref.watch(inventoryListProvider);
+  final scheduleAsync = ref.watch(shopScheduleStreamProvider);
+  final mealTimesAsync = ref.watch(mealScheduleStreamProvider);
+  final deductInventory = ref.watch(deductInventoryProvider);
 
   if (mealsAsync.isLoading ||
       recipesAsync.isLoading ||
-      storedItemsAsync.isLoading) {
+      inventoryAsync.isLoading ||
+      scheduleAsync.isLoading ||
+      mealTimesAsync.isLoading) {
     return const AsyncValue.loading();
   }
 
   if (mealsAsync.hasError) {
-    return AsyncValue.error(
-      mealsAsync.error!,
-      mealsAsync.stackTrace ?? StackTrace.empty,
-    );
+    return AsyncValue.error(mealsAsync.error!, mealsAsync.stackTrace ?? StackTrace.empty);
   }
   if (recipesAsync.hasError) {
-    return AsyncValue.error(
-      recipesAsync.error!,
-      recipesAsync.stackTrace ?? StackTrace.empty,
-    );
+    return AsyncValue.error(recipesAsync.error!, recipesAsync.stackTrace ?? StackTrace.empty);
   }
-  if (storedItemsAsync.hasError) {
-    return AsyncValue.error(
-      storedItemsAsync.error!,
-      storedItemsAsync.stackTrace ?? StackTrace.empty,
-    );
+  if (inventoryAsync.hasError) {
+    return AsyncValue.error(inventoryAsync.error!, inventoryAsync.stackTrace ?? StackTrace.empty);
+  }
+  if (scheduleAsync.hasError) {
+    return AsyncValue.error(scheduleAsync.error!, scheduleAsync.stackTrace ?? StackTrace.empty);
+  }
+  if (mealTimesAsync.hasError) {
+    return AsyncValue.error(mealTimesAsync.error!, mealTimesAsync.stackTrace ?? StackTrace.empty);
   }
 
   final meals = mealsAsync.value ?? const [];
   final recipes = recipesAsync.value ?? const [];
-  final storedItems = storedItemsAsync.value ?? const [];
+  final inventory = inventoryAsync.value ?? const [];
+  final schedule = scheduleAsync.value ?? const ShopSchedule();
+  final mealTimes = mealTimesAsync.value ?? const {};
 
-  final recipeById = <String, Recipe>{
-    for (final recipe in recipes) recipe.id: recipe,
-  };
-  final storedCheckedById = <String, bool>{
-    for (final item in storedItems) item.id: item.checked,
-  };
+  final lines = computeShoppingNeeds(
+    plannedMeals: meals,
+    recipes: recipes,
+    inventory: inventory,
+    shopSchedule: schedule,
+    range: dateRange,
+    now: now,
+    mealTimes: mealTimes,
+    deductInventory: deductInventory,
+  );
 
-  final merged = <String, _MergedIngredient>{};
-  for (final meal in meals) {
-    final recipeId = meal.recipeId;
-    if (recipeId == null) continue;
-    final recipe = recipeById[recipeId];
-    if (recipe == null) continue;
-
-    for (final ingredient in recipe.ingredients) {
-      final displayName = ingredient.name.trim();
-      if (displayName.isEmpty) continue;
-      final normalizedName = displayName.toLowerCase();
-      final key = aggregatedItemId(normalizedName, ingredient.unit);
-
-      final existing = merged[key];
-      if (existing == null) {
-        merged[key] = _MergedIngredient(
-          id: key,
-          name: displayName,
-          amount: ingredient.amount,
-          unit: ingredient.unit,
-          sourceDate: dateRange.start,
-        );
-      } else {
-        existing.amount += ingredient.amount;
-      }
-    }
-  }
-
-  final result = merged.values
-      .map(
-        (entry) => ShoppingItem(
-          id: entry.id,
-          name: entry.name,
-          amount: entry.amount,
-          unit: entry.unit,
-          checked: storedCheckedById[entry.id] ?? false,
-          sourceDate: entry.sourceDate,
-        ),
-      )
-      .toList()
-    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-  return AsyncValue.data(result);
+  return AsyncValue.data(lines);
 });
-
-class _MergedIngredient {
-  _MergedIngredient({
-    required this.id,
-    required this.name,
-    required this.amount,
-    required this.unit,
-    required this.sourceDate,
-  });
-
-  final String id;
-  final String name;
-  double amount;
-  final IngredientUnit unit;
-  final DateTime sourceDate;
-}

@@ -61,6 +61,11 @@ class PlannedMeals extends Table {
       text().nullable().references(Recipes, #id, onDelete: KeyAction.setNull)();
   TextColumn get customTitle => text().nullable()();
   BoolColumn get locked => boolean().withDefault(const Constant(false))();
+  IntColumn get servings =>
+      integer().withDefault(const Constant(AppConstants.defaultServings))();
+  BoolColumn get turnedOutWell => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get outcomeMarkedAt => dateTime().nullable()();
+  DateTimeColumn get ingredientsDeductedAt => dateTime().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -81,6 +86,58 @@ class ShoppingItems extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('ShopClosedWeekdayRow')
+class ShopClosedWeekdays extends Table {
+  IntColumn get weekday => integer()();
+
+  @override
+  Set<Column> get primaryKey => {weekday};
+}
+
+@DataClassName('ShopClosedDateRow')
+class ShopClosedDates extends Table {
+  TextColumn get id => text()();
+  TextColumn get date => text()();
+  TextColumn get name => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('InventoryItemRow')
+class InventoryItems extends Table {
+  TextColumn get id => text()();
+  IntColumn get schemaVersion =>
+      integer().withDefault(const Constant(AppConstants.currentModelSchemaVersion))();
+  TextColumn get name => text()();
+  RealColumn get amount => real()();
+  TextColumn get unit => text()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('MealEndTimeRow')
+class MealEndTimes extends Table {
+  TextColumn get slot => text()();
+  IntColumn get hour => integer()();
+  IntColumn get minute => integer()();
+
+  @override
+  Set<Column> get primaryKey => {slot};
+}
+
+@DataClassName('AppSettingRow')
+class AppSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 /// Application SQLite database powered by Drift.
 @DriftDatabase(
   tables: [
@@ -89,18 +146,42 @@ class ShoppingItems extends Table {
     RecipeSteps,
     PlannedMeals,
     ShoppingItems,
+    ShopClosedWeekdays,
+    ShopClosedDates,
+    InventoryItems,
+    MealEndTimes,
+    AppSettings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(shopClosedWeekdays);
+            await m.createTable(shopClosedDates);
+            await m.createTable(inventoryItems);
+          }
+          if (from < 3) {
+            await m.createTable(mealEndTimes);
+            await m.addColumn(plannedMeals, plannedMeals.turnedOutWell);
+            await m.addColumn(plannedMeals, plannedMeals.outcomeMarkedAt);
+            await m.addColumn(plannedMeals, plannedMeals.ingredientsDeductedAt);
+          }
+          if (from < 4) {
+            await m.createTable(appSettings);
+          }
+          if (from < 5) {
+            await m.addColumn(plannedMeals, plannedMeals.servings);
+          }
         },
       );
 

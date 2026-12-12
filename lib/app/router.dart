@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/family/presentation/family_screen.dart';
+import '../features/inventory/presentation/inventory_screen.dart';
 import '../features/planner/presentation/planner_screen.dart';
 import '../features/recipes/presentation/recipe_detail_screen.dart';
 import '../features/recipes/presentation/recipe_form_screen.dart';
 import '../features/recipes/presentation/recipes_list_screen.dart';
+import '../features/settings/presentation/meal_times_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/settings/presentation/shop_schedule_screen.dart';
 import '../features/shopping/presentation/shopping_screen.dart';
 import 'responsive_shell.dart';
 
@@ -70,11 +73,25 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/inventory',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: InventoryScreen(),
+            ),
+          ),
+          GoRoute(
             path: '/settings',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: SettingsScreen(),
             ),
             routes: [
+              GoRoute(
+                path: 'shop-schedule',
+                builder: (context, state) => const ShopScheduleScreen(),
+              ),
+              GoRoute(
+                path: 'meal-times',
+                builder: (context, state) => const MealTimesScreen(),
+              ),
               GoRoute(
                 path: 'family',
                 builder: (context, state) => const FamilyScreen(),

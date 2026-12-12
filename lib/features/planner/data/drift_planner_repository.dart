@@ -48,6 +48,10 @@ class DriftPlannerRepository implements PlannerRepository {
             recipeId: Value(meal.recipeId),
             customTitle: Value(meal.customTitle),
             locked: Value(meal.locked),
+            servings: Value(meal.servings),
+            turnedOutWell: Value(meal.turnedOutWell),
+            outcomeMarkedAt: Value(meal.outcomeMarkedAt),
+            ingredientsDeductedAt: Value(meal.ingredientsDeductedAt),
           ),
         );
   }
@@ -63,6 +67,29 @@ class DriftPlannerRepository implements PlannerRepository {
         .write(PlannedMealsCompanion(locked: Value(locked)));
   }
 
+  @override
+  Future<void> setTurnedOutWell(
+    String id,
+    bool turnedOutWell,
+    DateTime? markedAt,
+  ) async {
+    await (_db.update(_db.plannedMeals)..where((t) => t.id.equals(id))).write(
+      PlannedMealsCompanion(
+        turnedOutWell: Value(turnedOutWell),
+        outcomeMarkedAt: Value(markedAt),
+      ),
+    );
+  }
+
+  @override
+  Future<void> setIngredientsDeductedAt(String id, DateTime deductedAt) async {
+    await (_db.update(_db.plannedMeals)..where((t) => t.id.equals(id))).write(
+      PlannedMealsCompanion(
+        ingredientsDeductedAt: Value(deductedAt),
+      ),
+    );
+  }
+
   PlannedMeal _mapMeal(PlannedMealRow row) {
     return PlannedMeal(
       id: row.id,
@@ -72,6 +99,10 @@ class DriftPlannerRepository implements PlannerRepository {
       recipeId: row.recipeId,
       customTitle: row.customTitle,
       locked: row.locked,
+      servings: row.servings,
+      turnedOutWell: row.turnedOutWell,
+      outcomeMarkedAt: row.outcomeMarkedAt,
+      ingredientsDeductedAt: row.ingredientsDeductedAt,
     );
   }
 }

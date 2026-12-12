@@ -38,6 +38,12 @@ const List<_NavDestination> _destinations = [
     selectedIcon: Icons.shopping_cart,
   ),
   _NavDestination(
+    route: '/inventory',
+    label: AppStrings.navInventory,
+    icon: Icons.inventory_2_outlined,
+    selectedIcon: Icons.inventory_2,
+  ),
+  _NavDestination(
     route: '/settings',
     label: AppStrings.navSettings,
     icon: Icons.settings_outlined,
@@ -60,7 +66,8 @@ class ResponsiveShell extends StatelessWidget {
   int get _selectedIndex {
     if (location.startsWith('/recipes')) return 1;
     if (location.startsWith('/shopping')) return 2;
-    if (location.startsWith('/settings')) return 3;
+    if (location.startsWith('/inventory')) return 3;
+    if (location.startsWith('/settings')) return 4;
     return 0;
   }
 

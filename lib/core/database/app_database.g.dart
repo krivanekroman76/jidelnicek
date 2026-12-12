@@ -1695,6 +1695,56 @@ class $PlannedMealsTable extends PlannedMeals
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _servingsMeta = const VerificationMeta(
+    'servings',
+  );
+  @override
+  late final GeneratedColumn<int> servings = GeneratedColumn<int>(
+    'servings',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(AppConstants.defaultServings),
+  );
+  static const VerificationMeta _turnedOutWellMeta = const VerificationMeta(
+    'turnedOutWell',
+  );
+  @override
+  late final GeneratedColumn<bool> turnedOutWell = GeneratedColumn<bool>(
+    'turned_out_well',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("turned_out_well" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _outcomeMarkedAtMeta = const VerificationMeta(
+    'outcomeMarkedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> outcomeMarkedAt =
+      GeneratedColumn<DateTime>(
+        'outcome_marked_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _ingredientsDeductedAtMeta =
+      const VerificationMeta('ingredientsDeductedAt');
+  @override
+  late final GeneratedColumn<DateTime> ingredientsDeductedAt =
+      GeneratedColumn<DateTime>(
+        'ingredients_deducted_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1704,6 +1754,10 @@ class $PlannedMealsTable extends PlannedMeals
     recipeId,
     customTitle,
     locked,
+    servings,
+    turnedOutWell,
+    outcomeMarkedAt,
+    ingredientsDeductedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1768,6 +1822,39 @@ class $PlannedMealsTable extends PlannedMeals
         locked.isAcceptableOrUnknown(data['locked']!, _lockedMeta),
       );
     }
+    if (data.containsKey('servings')) {
+      context.handle(
+        _servingsMeta,
+        servings.isAcceptableOrUnknown(data['servings']!, _servingsMeta),
+      );
+    }
+    if (data.containsKey('turned_out_well')) {
+      context.handle(
+        _turnedOutWellMeta,
+        turnedOutWell.isAcceptableOrUnknown(
+          data['turned_out_well']!,
+          _turnedOutWellMeta,
+        ),
+      );
+    }
+    if (data.containsKey('outcome_marked_at')) {
+      context.handle(
+        _outcomeMarkedAtMeta,
+        outcomeMarkedAt.isAcceptableOrUnknown(
+          data['outcome_marked_at']!,
+          _outcomeMarkedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ingredients_deducted_at')) {
+      context.handle(
+        _ingredientsDeductedAtMeta,
+        ingredientsDeductedAt.isAcceptableOrUnknown(
+          data['ingredients_deducted_at']!,
+          _ingredientsDeductedAtMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1805,6 +1892,22 @@ class $PlannedMealsTable extends PlannedMeals
         DriftSqlType.bool,
         data['${effectivePrefix}locked'],
       )!,
+      servings: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}servings'],
+      )!,
+      turnedOutWell: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}turned_out_well'],
+      )!,
+      outcomeMarkedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}outcome_marked_at'],
+      ),
+      ingredientsDeductedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ingredients_deducted_at'],
+      ),
     );
   }
 
@@ -1822,6 +1925,10 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
   final String? recipeId;
   final String? customTitle;
   final bool locked;
+  final int servings;
+  final bool turnedOutWell;
+  final DateTime? outcomeMarkedAt;
+  final DateTime? ingredientsDeductedAt;
   const PlannedMealRow({
     required this.id,
     required this.schemaVersion,
@@ -1830,6 +1937,10 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
     this.recipeId,
     this.customTitle,
     required this.locked,
+    required this.servings,
+    required this.turnedOutWell,
+    this.outcomeMarkedAt,
+    this.ingredientsDeductedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1845,6 +1956,16 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
       map['custom_title'] = Variable<String>(customTitle);
     }
     map['locked'] = Variable<bool>(locked);
+    map['servings'] = Variable<int>(servings);
+    map['turned_out_well'] = Variable<bool>(turnedOutWell);
+    if (!nullToAbsent || outcomeMarkedAt != null) {
+      map['outcome_marked_at'] = Variable<DateTime>(outcomeMarkedAt);
+    }
+    if (!nullToAbsent || ingredientsDeductedAt != null) {
+      map['ingredients_deducted_at'] = Variable<DateTime>(
+        ingredientsDeductedAt,
+      );
+    }
     return map;
   }
 
@@ -1861,6 +1982,14 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
           ? const Value.absent()
           : Value(customTitle),
       locked: Value(locked),
+      servings: Value(servings),
+      turnedOutWell: Value(turnedOutWell),
+      outcomeMarkedAt: outcomeMarkedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(outcomeMarkedAt),
+      ingredientsDeductedAt: ingredientsDeductedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ingredientsDeductedAt),
     );
   }
 
@@ -1877,6 +2006,12 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
       recipeId: serializer.fromJson<String?>(json['recipeId']),
       customTitle: serializer.fromJson<String?>(json['customTitle']),
       locked: serializer.fromJson<bool>(json['locked']),
+      servings: serializer.fromJson<int>(json['servings']),
+      turnedOutWell: serializer.fromJson<bool>(json['turnedOutWell']),
+      outcomeMarkedAt: serializer.fromJson<DateTime?>(json['outcomeMarkedAt']),
+      ingredientsDeductedAt: serializer.fromJson<DateTime?>(
+        json['ingredientsDeductedAt'],
+      ),
     );
   }
   @override
@@ -1890,6 +2025,12 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
       'recipeId': serializer.toJson<String?>(recipeId),
       'customTitle': serializer.toJson<String?>(customTitle),
       'locked': serializer.toJson<bool>(locked),
+      'servings': serializer.toJson<int>(servings),
+      'turnedOutWell': serializer.toJson<bool>(turnedOutWell),
+      'outcomeMarkedAt': serializer.toJson<DateTime?>(outcomeMarkedAt),
+      'ingredientsDeductedAt': serializer.toJson<DateTime?>(
+        ingredientsDeductedAt,
+      ),
     };
   }
 
@@ -1901,6 +2042,10 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
     Value<String?> recipeId = const Value.absent(),
     Value<String?> customTitle = const Value.absent(),
     bool? locked,
+    int? servings,
+    bool? turnedOutWell,
+    Value<DateTime?> outcomeMarkedAt = const Value.absent(),
+    Value<DateTime?> ingredientsDeductedAt = const Value.absent(),
   }) => PlannedMealRow(
     id: id ?? this.id,
     schemaVersion: schemaVersion ?? this.schemaVersion,
@@ -1909,6 +2054,14 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
     recipeId: recipeId.present ? recipeId.value : this.recipeId,
     customTitle: customTitle.present ? customTitle.value : this.customTitle,
     locked: locked ?? this.locked,
+    servings: servings ?? this.servings,
+    turnedOutWell: turnedOutWell ?? this.turnedOutWell,
+    outcomeMarkedAt: outcomeMarkedAt.present
+        ? outcomeMarkedAt.value
+        : this.outcomeMarkedAt,
+    ingredientsDeductedAt: ingredientsDeductedAt.present
+        ? ingredientsDeductedAt.value
+        : this.ingredientsDeductedAt,
   );
   PlannedMealRow copyWithCompanion(PlannedMealsCompanion data) {
     return PlannedMealRow(
@@ -1923,6 +2076,16 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
           ? data.customTitle.value
           : this.customTitle,
       locked: data.locked.present ? data.locked.value : this.locked,
+      servings: data.servings.present ? data.servings.value : this.servings,
+      turnedOutWell: data.turnedOutWell.present
+          ? data.turnedOutWell.value
+          : this.turnedOutWell,
+      outcomeMarkedAt: data.outcomeMarkedAt.present
+          ? data.outcomeMarkedAt.value
+          : this.outcomeMarkedAt,
+      ingredientsDeductedAt: data.ingredientsDeductedAt.present
+          ? data.ingredientsDeductedAt.value
+          : this.ingredientsDeductedAt,
     );
   }
 
@@ -1935,14 +2098,29 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
           ..write('slot: $slot, ')
           ..write('recipeId: $recipeId, ')
           ..write('customTitle: $customTitle, ')
-          ..write('locked: $locked')
+          ..write('locked: $locked, ')
+          ..write('servings: $servings, ')
+          ..write('turnedOutWell: $turnedOutWell, ')
+          ..write('outcomeMarkedAt: $outcomeMarkedAt, ')
+          ..write('ingredientsDeductedAt: $ingredientsDeductedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, schemaVersion, date, slot, recipeId, customTitle, locked);
+  int get hashCode => Object.hash(
+    id,
+    schemaVersion,
+    date,
+    slot,
+    recipeId,
+    customTitle,
+    locked,
+    servings,
+    turnedOutWell,
+    outcomeMarkedAt,
+    ingredientsDeductedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1953,7 +2131,11 @@ class PlannedMealRow extends DataClass implements Insertable<PlannedMealRow> {
           other.slot == this.slot &&
           other.recipeId == this.recipeId &&
           other.customTitle == this.customTitle &&
-          other.locked == this.locked);
+          other.locked == this.locked &&
+          other.servings == this.servings &&
+          other.turnedOutWell == this.turnedOutWell &&
+          other.outcomeMarkedAt == this.outcomeMarkedAt &&
+          other.ingredientsDeductedAt == this.ingredientsDeductedAt);
 }
 
 class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
@@ -1964,6 +2146,10 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
   final Value<String?> recipeId;
   final Value<String?> customTitle;
   final Value<bool> locked;
+  final Value<int> servings;
+  final Value<bool> turnedOutWell;
+  final Value<DateTime?> outcomeMarkedAt;
+  final Value<DateTime?> ingredientsDeductedAt;
   final Value<int> rowid;
   const PlannedMealsCompanion({
     this.id = const Value.absent(),
@@ -1973,6 +2159,10 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
     this.recipeId = const Value.absent(),
     this.customTitle = const Value.absent(),
     this.locked = const Value.absent(),
+    this.servings = const Value.absent(),
+    this.turnedOutWell = const Value.absent(),
+    this.outcomeMarkedAt = const Value.absent(),
+    this.ingredientsDeductedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PlannedMealsCompanion.insert({
@@ -1983,6 +2173,10 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
     this.recipeId = const Value.absent(),
     this.customTitle = const Value.absent(),
     this.locked = const Value.absent(),
+    this.servings = const Value.absent(),
+    this.turnedOutWell = const Value.absent(),
+    this.outcomeMarkedAt = const Value.absent(),
+    this.ingredientsDeductedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        date = Value(date),
@@ -1995,6 +2189,10 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
     Expression<String>? recipeId,
     Expression<String>? customTitle,
     Expression<bool>? locked,
+    Expression<int>? servings,
+    Expression<bool>? turnedOutWell,
+    Expression<DateTime>? outcomeMarkedAt,
+    Expression<DateTime>? ingredientsDeductedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2005,6 +2203,11 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
       if (recipeId != null) 'recipe_id': recipeId,
       if (customTitle != null) 'custom_title': customTitle,
       if (locked != null) 'locked': locked,
+      if (servings != null) 'servings': servings,
+      if (turnedOutWell != null) 'turned_out_well': turnedOutWell,
+      if (outcomeMarkedAt != null) 'outcome_marked_at': outcomeMarkedAt,
+      if (ingredientsDeductedAt != null)
+        'ingredients_deducted_at': ingredientsDeductedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2017,6 +2220,10 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
     Value<String?>? recipeId,
     Value<String?>? customTitle,
     Value<bool>? locked,
+    Value<int>? servings,
+    Value<bool>? turnedOutWell,
+    Value<DateTime?>? outcomeMarkedAt,
+    Value<DateTime?>? ingredientsDeductedAt,
     Value<int>? rowid,
   }) {
     return PlannedMealsCompanion(
@@ -2027,6 +2234,11 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
       recipeId: recipeId ?? this.recipeId,
       customTitle: customTitle ?? this.customTitle,
       locked: locked ?? this.locked,
+      servings: servings ?? this.servings,
+      turnedOutWell: turnedOutWell ?? this.turnedOutWell,
+      outcomeMarkedAt: outcomeMarkedAt ?? this.outcomeMarkedAt,
+      ingredientsDeductedAt:
+          ingredientsDeductedAt ?? this.ingredientsDeductedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2055,6 +2267,20 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
     if (locked.present) {
       map['locked'] = Variable<bool>(locked.value);
     }
+    if (servings.present) {
+      map['servings'] = Variable<int>(servings.value);
+    }
+    if (turnedOutWell.present) {
+      map['turned_out_well'] = Variable<bool>(turnedOutWell.value);
+    }
+    if (outcomeMarkedAt.present) {
+      map['outcome_marked_at'] = Variable<DateTime>(outcomeMarkedAt.value);
+    }
+    if (ingredientsDeductedAt.present) {
+      map['ingredients_deducted_at'] = Variable<DateTime>(
+        ingredientsDeductedAt.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2071,6 +2297,10 @@ class PlannedMealsCompanion extends UpdateCompanion<PlannedMealRow> {
           ..write('recipeId: $recipeId, ')
           ..write('customTitle: $customTitle, ')
           ..write('locked: $locked, ')
+          ..write('servings: $servings, ')
+          ..write('turnedOutWell: $turnedOutWell, ')
+          ..write('outcomeMarkedAt: $outcomeMarkedAt, ')
+          ..write('ingredientsDeductedAt: $ingredientsDeductedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2535,6 +2765,1325 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
   }
 }
 
+class $ShopClosedWeekdaysTable extends ShopClosedWeekdays
+    with TableInfo<$ShopClosedWeekdaysTable, ShopClosedWeekdayRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ShopClosedWeekdaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _weekdayMeta = const VerificationMeta(
+    'weekday',
+  );
+  @override
+  late final GeneratedColumn<int> weekday = GeneratedColumn<int>(
+    'weekday',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [weekday];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shop_closed_weekdays';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ShopClosedWeekdayRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('weekday')) {
+      context.handle(
+        _weekdayMeta,
+        weekday.isAcceptableOrUnknown(data['weekday']!, _weekdayMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {weekday};
+  @override
+  ShopClosedWeekdayRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ShopClosedWeekdayRow(
+      weekday: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekday'],
+      )!,
+    );
+  }
+
+  @override
+  $ShopClosedWeekdaysTable createAlias(String alias) {
+    return $ShopClosedWeekdaysTable(attachedDatabase, alias);
+  }
+}
+
+class ShopClosedWeekdayRow extends DataClass
+    implements Insertable<ShopClosedWeekdayRow> {
+  final int weekday;
+  const ShopClosedWeekdayRow({required this.weekday});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['weekday'] = Variable<int>(weekday);
+    return map;
+  }
+
+  ShopClosedWeekdaysCompanion toCompanion(bool nullToAbsent) {
+    return ShopClosedWeekdaysCompanion(weekday: Value(weekday));
+  }
+
+  factory ShopClosedWeekdayRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ShopClosedWeekdayRow(
+      weekday: serializer.fromJson<int>(json['weekday']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{'weekday': serializer.toJson<int>(weekday)};
+  }
+
+  ShopClosedWeekdayRow copyWith({int? weekday}) =>
+      ShopClosedWeekdayRow(weekday: weekday ?? this.weekday);
+  ShopClosedWeekdayRow copyWithCompanion(ShopClosedWeekdaysCompanion data) {
+    return ShopClosedWeekdayRow(
+      weekday: data.weekday.present ? data.weekday.value : this.weekday,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShopClosedWeekdayRow(')
+          ..write('weekday: $weekday')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => weekday.hashCode;
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ShopClosedWeekdayRow && other.weekday == this.weekday);
+}
+
+class ShopClosedWeekdaysCompanion
+    extends UpdateCompanion<ShopClosedWeekdayRow> {
+  final Value<int> weekday;
+  const ShopClosedWeekdaysCompanion({this.weekday = const Value.absent()});
+  ShopClosedWeekdaysCompanion.insert({this.weekday = const Value.absent()});
+  static Insertable<ShopClosedWeekdayRow> custom({Expression<int>? weekday}) {
+    return RawValuesInsertable({if (weekday != null) 'weekday': weekday});
+  }
+
+  ShopClosedWeekdaysCompanion copyWith({Value<int>? weekday}) {
+    return ShopClosedWeekdaysCompanion(weekday: weekday ?? this.weekday);
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (weekday.present) {
+      map['weekday'] = Variable<int>(weekday.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShopClosedWeekdaysCompanion(')
+          ..write('weekday: $weekday')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ShopClosedDatesTable extends ShopClosedDates
+    with TableInfo<$ShopClosedDatesTable, ShopClosedDateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ShopClosedDatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, date, name];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'shop_closed_dates';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ShopClosedDateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ShopClosedDateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ShopClosedDateRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+    );
+  }
+
+  @override
+  $ShopClosedDatesTable createAlias(String alias) {
+    return $ShopClosedDatesTable(attachedDatabase, alias);
+  }
+}
+
+class ShopClosedDateRow extends DataClass
+    implements Insertable<ShopClosedDateRow> {
+  final String id;
+  final String date;
+  final String? name;
+  const ShopClosedDateRow({required this.id, required this.date, this.name});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['date'] = Variable<String>(date);
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    return map;
+  }
+
+  ShopClosedDatesCompanion toCompanion(bool nullToAbsent) {
+    return ShopClosedDatesCompanion(
+      id: Value(id),
+      date: Value(date),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+    );
+  }
+
+  factory ShopClosedDateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ShopClosedDateRow(
+      id: serializer.fromJson<String>(json['id']),
+      date: serializer.fromJson<String>(json['date']),
+      name: serializer.fromJson<String?>(json['name']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'date': serializer.toJson<String>(date),
+      'name': serializer.toJson<String?>(name),
+    };
+  }
+
+  ShopClosedDateRow copyWith({
+    String? id,
+    String? date,
+    Value<String?> name = const Value.absent(),
+  }) => ShopClosedDateRow(
+    id: id ?? this.id,
+    date: date ?? this.date,
+    name: name.present ? name.value : this.name,
+  );
+  ShopClosedDateRow copyWithCompanion(ShopClosedDatesCompanion data) {
+    return ShopClosedDateRow(
+      id: data.id.present ? data.id.value : this.id,
+      date: data.date.present ? data.date.value : this.date,
+      name: data.name.present ? data.name.value : this.name,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShopClosedDateRow(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('name: $name')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, date, name);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ShopClosedDateRow &&
+          other.id == this.id &&
+          other.date == this.date &&
+          other.name == this.name);
+}
+
+class ShopClosedDatesCompanion extends UpdateCompanion<ShopClosedDateRow> {
+  final Value<String> id;
+  final Value<String> date;
+  final Value<String?> name;
+  final Value<int> rowid;
+  const ShopClosedDatesCompanion({
+    this.id = const Value.absent(),
+    this.date = const Value.absent(),
+    this.name = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ShopClosedDatesCompanion.insert({
+    required String id,
+    required String date,
+    this.name = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       date = Value(date);
+  static Insertable<ShopClosedDateRow> custom({
+    Expression<String>? id,
+    Expression<String>? date,
+    Expression<String>? name,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (date != null) 'date': date,
+      if (name != null) 'name': name,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ShopClosedDatesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? date,
+    Value<String?>? name,
+    Value<int>? rowid,
+  }) {
+    return ShopClosedDatesCompanion(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      name: name ?? this.name,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ShopClosedDatesCompanion(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('name: $name, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $InventoryItemsTable extends InventoryItems
+    with TableInfo<$InventoryItemsTable, InventoryItemRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InventoryItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _schemaVersionMeta = const VerificationMeta(
+    'schemaVersion',
+  );
+  @override
+  late final GeneratedColumn<int> schemaVersion = GeneratedColumn<int>(
+    'schema_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(AppConstants.currentModelSchemaVersion),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
+  @override
+  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
+    'unit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    schemaVersion,
+    name,
+    amount,
+    unit,
+    note,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'inventory_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InventoryItemRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('schema_version')) {
+      context.handle(
+        _schemaVersionMeta,
+        schemaVersion.isAcceptableOrUnknown(
+          data['schema_version']!,
+          _schemaVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('unit')) {
+      context.handle(
+        _unitMeta,
+        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  InventoryItemRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InventoryItemRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      schemaVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}schema_version'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      )!,
+      unit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $InventoryItemsTable createAlias(String alias) {
+    return $InventoryItemsTable(attachedDatabase, alias);
+  }
+}
+
+class InventoryItemRow extends DataClass
+    implements Insertable<InventoryItemRow> {
+  final String id;
+  final int schemaVersion;
+  final String name;
+  final double amount;
+  final String unit;
+  final String note;
+  final DateTime updatedAt;
+  const InventoryItemRow({
+    required this.id,
+    required this.schemaVersion,
+    required this.name,
+    required this.amount,
+    required this.unit,
+    required this.note,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['schema_version'] = Variable<int>(schemaVersion);
+    map['name'] = Variable<String>(name);
+    map['amount'] = Variable<double>(amount);
+    map['unit'] = Variable<String>(unit);
+    map['note'] = Variable<String>(note);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  InventoryItemsCompanion toCompanion(bool nullToAbsent) {
+    return InventoryItemsCompanion(
+      id: Value(id),
+      schemaVersion: Value(schemaVersion),
+      name: Value(name),
+      amount: Value(amount),
+      unit: Value(unit),
+      note: Value(note),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory InventoryItemRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InventoryItemRow(
+      id: serializer.fromJson<String>(json['id']),
+      schemaVersion: serializer.fromJson<int>(json['schemaVersion']),
+      name: serializer.fromJson<String>(json['name']),
+      amount: serializer.fromJson<double>(json['amount']),
+      unit: serializer.fromJson<String>(json['unit']),
+      note: serializer.fromJson<String>(json['note']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'schemaVersion': serializer.toJson<int>(schemaVersion),
+      'name': serializer.toJson<String>(name),
+      'amount': serializer.toJson<double>(amount),
+      'unit': serializer.toJson<String>(unit),
+      'note': serializer.toJson<String>(note),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  InventoryItemRow copyWith({
+    String? id,
+    int? schemaVersion,
+    String? name,
+    double? amount,
+    String? unit,
+    String? note,
+    DateTime? updatedAt,
+  }) => InventoryItemRow(
+    id: id ?? this.id,
+    schemaVersion: schemaVersion ?? this.schemaVersion,
+    name: name ?? this.name,
+    amount: amount ?? this.amount,
+    unit: unit ?? this.unit,
+    note: note ?? this.note,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  InventoryItemRow copyWithCompanion(InventoryItemsCompanion data) {
+    return InventoryItemRow(
+      id: data.id.present ? data.id.value : this.id,
+      schemaVersion: data.schemaVersion.present
+          ? data.schemaVersion.value
+          : this.schemaVersion,
+      name: data.name.present ? data.name.value : this.name,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      unit: data.unit.present ? data.unit.value : this.unit,
+      note: data.note.present ? data.note.value : this.note,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InventoryItemRow(')
+          ..write('id: $id, ')
+          ..write('schemaVersion: $schemaVersion, ')
+          ..write('name: $name, ')
+          ..write('amount: $amount, ')
+          ..write('unit: $unit, ')
+          ..write('note: $note, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, schemaVersion, name, amount, unit, note, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InventoryItemRow &&
+          other.id == this.id &&
+          other.schemaVersion == this.schemaVersion &&
+          other.name == this.name &&
+          other.amount == this.amount &&
+          other.unit == this.unit &&
+          other.note == this.note &&
+          other.updatedAt == this.updatedAt);
+}
+
+class InventoryItemsCompanion extends UpdateCompanion<InventoryItemRow> {
+  final Value<String> id;
+  final Value<int> schemaVersion;
+  final Value<String> name;
+  final Value<double> amount;
+  final Value<String> unit;
+  final Value<String> note;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const InventoryItemsCompanion({
+    this.id = const Value.absent(),
+    this.schemaVersion = const Value.absent(),
+    this.name = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.note = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InventoryItemsCompanion.insert({
+    required String id,
+    this.schemaVersion = const Value.absent(),
+    required String name,
+    required double amount,
+    required String unit,
+    this.note = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       amount = Value(amount),
+       unit = Value(unit),
+       updatedAt = Value(updatedAt);
+  static Insertable<InventoryItemRow> custom({
+    Expression<String>? id,
+    Expression<int>? schemaVersion,
+    Expression<String>? name,
+    Expression<double>? amount,
+    Expression<String>? unit,
+    Expression<String>? note,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (schemaVersion != null) 'schema_version': schemaVersion,
+      if (name != null) 'name': name,
+      if (amount != null) 'amount': amount,
+      if (unit != null) 'unit': unit,
+      if (note != null) 'note': note,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InventoryItemsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? schemaVersion,
+    Value<String>? name,
+    Value<double>? amount,
+    Value<String>? unit,
+    Value<String>? note,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return InventoryItemsCompanion(
+      id: id ?? this.id,
+      schemaVersion: schemaVersion ?? this.schemaVersion,
+      name: name ?? this.name,
+      amount: amount ?? this.amount,
+      unit: unit ?? this.unit,
+      note: note ?? this.note,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (schemaVersion.present) {
+      map['schema_version'] = Variable<int>(schemaVersion.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(unit.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InventoryItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('schemaVersion: $schemaVersion, ')
+          ..write('name: $name, ')
+          ..write('amount: $amount, ')
+          ..write('unit: $unit, ')
+          ..write('note: $note, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MealEndTimesTable extends MealEndTimes
+    with TableInfo<$MealEndTimesTable, MealEndTimeRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MealEndTimesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _slotMeta = const VerificationMeta('slot');
+  @override
+  late final GeneratedColumn<String> slot = GeneratedColumn<String>(
+    'slot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hourMeta = const VerificationMeta('hour');
+  @override
+  late final GeneratedColumn<int> hour = GeneratedColumn<int>(
+    'hour',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _minuteMeta = const VerificationMeta('minute');
+  @override
+  late final GeneratedColumn<int> minute = GeneratedColumn<int>(
+    'minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [slot, hour, minute];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'meal_end_times';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MealEndTimeRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('slot')) {
+      context.handle(
+        _slotMeta,
+        slot.isAcceptableOrUnknown(data['slot']!, _slotMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_slotMeta);
+    }
+    if (data.containsKey('hour')) {
+      context.handle(
+        _hourMeta,
+        hour.isAcceptableOrUnknown(data['hour']!, _hourMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_hourMeta);
+    }
+    if (data.containsKey('minute')) {
+      context.handle(
+        _minuteMeta,
+        minute.isAcceptableOrUnknown(data['minute']!, _minuteMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_minuteMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {slot};
+  @override
+  MealEndTimeRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MealEndTimeRow(
+      slot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}slot'],
+      )!,
+      hour: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hour'],
+      )!,
+      minute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minute'],
+      )!,
+    );
+  }
+
+  @override
+  $MealEndTimesTable createAlias(String alias) {
+    return $MealEndTimesTable(attachedDatabase, alias);
+  }
+}
+
+class MealEndTimeRow extends DataClass implements Insertable<MealEndTimeRow> {
+  final String slot;
+  final int hour;
+  final int minute;
+  const MealEndTimeRow({
+    required this.slot,
+    required this.hour,
+    required this.minute,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['slot'] = Variable<String>(slot);
+    map['hour'] = Variable<int>(hour);
+    map['minute'] = Variable<int>(minute);
+    return map;
+  }
+
+  MealEndTimesCompanion toCompanion(bool nullToAbsent) {
+    return MealEndTimesCompanion(
+      slot: Value(slot),
+      hour: Value(hour),
+      minute: Value(minute),
+    );
+  }
+
+  factory MealEndTimeRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MealEndTimeRow(
+      slot: serializer.fromJson<String>(json['slot']),
+      hour: serializer.fromJson<int>(json['hour']),
+      minute: serializer.fromJson<int>(json['minute']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'slot': serializer.toJson<String>(slot),
+      'hour': serializer.toJson<int>(hour),
+      'minute': serializer.toJson<int>(minute),
+    };
+  }
+
+  MealEndTimeRow copyWith({String? slot, int? hour, int? minute}) =>
+      MealEndTimeRow(
+        slot: slot ?? this.slot,
+        hour: hour ?? this.hour,
+        minute: minute ?? this.minute,
+      );
+  MealEndTimeRow copyWithCompanion(MealEndTimesCompanion data) {
+    return MealEndTimeRow(
+      slot: data.slot.present ? data.slot.value : this.slot,
+      hour: data.hour.present ? data.hour.value : this.hour,
+      minute: data.minute.present ? data.minute.value : this.minute,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealEndTimeRow(')
+          ..write('slot: $slot, ')
+          ..write('hour: $hour, ')
+          ..write('minute: $minute')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(slot, hour, minute);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MealEndTimeRow &&
+          other.slot == this.slot &&
+          other.hour == this.hour &&
+          other.minute == this.minute);
+}
+
+class MealEndTimesCompanion extends UpdateCompanion<MealEndTimeRow> {
+  final Value<String> slot;
+  final Value<int> hour;
+  final Value<int> minute;
+  final Value<int> rowid;
+  const MealEndTimesCompanion({
+    this.slot = const Value.absent(),
+    this.hour = const Value.absent(),
+    this.minute = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MealEndTimesCompanion.insert({
+    required String slot,
+    required int hour,
+    required int minute,
+    this.rowid = const Value.absent(),
+  }) : slot = Value(slot),
+       hour = Value(hour),
+       minute = Value(minute);
+  static Insertable<MealEndTimeRow> custom({
+    Expression<String>? slot,
+    Expression<int>? hour,
+    Expression<int>? minute,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (slot != null) 'slot': slot,
+      if (hour != null) 'hour': hour,
+      if (minute != null) 'minute': minute,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MealEndTimesCompanion copyWith({
+    Value<String>? slot,
+    Value<int>? hour,
+    Value<int>? minute,
+    Value<int>? rowid,
+  }) {
+    return MealEndTimesCompanion(
+      slot: slot ?? this.slot,
+      hour: hour ?? this.hour,
+      minute: minute ?? this.minute,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (slot.present) {
+      map['slot'] = Variable<String>(slot.value);
+    }
+    if (hour.present) {
+      map['hour'] = Variable<int>(hour.value);
+    }
+    if (minute.present) {
+      map['minute'] = Variable<int>(minute.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealEndTimesCompanion(')
+          ..write('slot: $slot, ')
+          ..write('hour: $hour, ')
+          ..write('minute: $minute, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AppSettingsTable extends AppSettings
+    with TableInfo<$AppSettingsTable, AppSettingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppSettingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'app_settings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppSettingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  AppSettingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppSettingRow(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $AppSettingsTable createAlias(String alias) {
+    return $AppSettingsTable(attachedDatabase, alias);
+  }
+}
+
+class AppSettingRow extends DataClass implements Insertable<AppSettingRow> {
+  final String key;
+  final String value;
+  const AppSettingRow({required this.key, required this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  AppSettingsCompanion toCompanion(bool nullToAbsent) {
+    return AppSettingsCompanion(key: Value(key), value: Value(value));
+  }
+
+  factory AppSettingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppSettingRow(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  AppSettingRow copyWith({String? key, String? value}) =>
+      AppSettingRow(key: key ?? this.key, value: value ?? this.value);
+  AppSettingRow copyWithCompanion(AppSettingsCompanion data) {
+    return AppSettingRow(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppSettingRow(')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppSettingRow &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class AppSettingsCompanion extends UpdateCompanion<AppSettingRow> {
+  final Value<String> key;
+  final Value<String> value;
+  final Value<int> rowid;
+  const AppSettingsCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppSettingsCompanion.insert({
+    required String key,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       value = Value(value);
+  static Insertable<AppSettingRow> custom({
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppSettingsCompanion copyWith({
+    Value<String>? key,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return AppSettingsCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppSettingsCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2543,6 +4092,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RecipeStepsTable recipeSteps = $RecipeStepsTable(this);
   late final $PlannedMealsTable plannedMeals = $PlannedMealsTable(this);
   late final $ShoppingItemsTable shoppingItems = $ShoppingItemsTable(this);
+  late final $ShopClosedWeekdaysTable shopClosedWeekdays =
+      $ShopClosedWeekdaysTable(this);
+  late final $ShopClosedDatesTable shopClosedDates = $ShopClosedDatesTable(
+    this,
+  );
+  late final $InventoryItemsTable inventoryItems = $InventoryItemsTable(this);
+  late final $MealEndTimesTable mealEndTimes = $MealEndTimesTable(this);
+  late final $AppSettingsTable appSettings = $AppSettingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2553,6 +4110,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     recipeSteps,
     plannedMeals,
     shoppingItems,
+    shopClosedWeekdays,
+    shopClosedDates,
+    inventoryItems,
+    mealEndTimes,
+    appSettings,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3930,6 +5492,10 @@ typedef $$PlannedMealsTableCreateCompanionBuilder =
       Value<String?> recipeId,
       Value<String?> customTitle,
       Value<bool> locked,
+      Value<int> servings,
+      Value<bool> turnedOutWell,
+      Value<DateTime?> outcomeMarkedAt,
+      Value<DateTime?> ingredientsDeductedAt,
       Value<int> rowid,
     });
 typedef $$PlannedMealsTableUpdateCompanionBuilder =
@@ -3941,6 +5507,10 @@ typedef $$PlannedMealsTableUpdateCompanionBuilder =
       Value<String?> recipeId,
       Value<String?> customTitle,
       Value<bool> locked,
+      Value<int> servings,
+      Value<bool> turnedOutWell,
+      Value<DateTime?> outcomeMarkedAt,
+      Value<DateTime?> ingredientsDeductedAt,
       Value<int> rowid,
     });
 
@@ -4002,6 +5572,26 @@ class $$PlannedMealsTableFilterComposer
 
   ColumnFilters<bool> get locked => $composableBuilder(
     column: $table.locked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get servings => $composableBuilder(
+    column: $table.servings,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get turnedOutWell => $composableBuilder(
+    column: $table.turnedOutWell,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get outcomeMarkedAt => $composableBuilder(
+    column: $table.outcomeMarkedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get ingredientsDeductedAt => $composableBuilder(
+    column: $table.ingredientsDeductedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4068,6 +5658,26 @@ class $$PlannedMealsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get servings => $composableBuilder(
+    column: $table.servings,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get turnedOutWell => $composableBuilder(
+    column: $table.turnedOutWell,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get outcomeMarkedAt => $composableBuilder(
+    column: $table.outcomeMarkedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get ingredientsDeductedAt => $composableBuilder(
+    column: $table.ingredientsDeductedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$RecipesTableOrderingComposer get recipeId {
     final $$RecipesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4122,6 +5732,24 @@ class $$PlannedMealsTableAnnotationComposer
 
   GeneratedColumn<bool> get locked =>
       $composableBuilder(column: $table.locked, builder: (column) => column);
+
+  GeneratedColumn<int> get servings =>
+      $composableBuilder(column: $table.servings, builder: (column) => column);
+
+  GeneratedColumn<bool> get turnedOutWell => $composableBuilder(
+    column: $table.turnedOutWell,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get outcomeMarkedAt => $composableBuilder(
+    column: $table.outcomeMarkedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get ingredientsDeductedAt => $composableBuilder(
+    column: $table.ingredientsDeductedAt,
+    builder: (column) => column,
+  );
 
   $$RecipesTableAnnotationComposer get recipeId {
     final $$RecipesTableAnnotationComposer composer = $composerBuilder(
@@ -4182,6 +5810,10 @@ class $$PlannedMealsTableTableManager
                 Value<String?> recipeId = const Value.absent(),
                 Value<String?> customTitle = const Value.absent(),
                 Value<bool> locked = const Value.absent(),
+                Value<int> servings = const Value.absent(),
+                Value<bool> turnedOutWell = const Value.absent(),
+                Value<DateTime?> outcomeMarkedAt = const Value.absent(),
+                Value<DateTime?> ingredientsDeductedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedMealsCompanion(
                 id: id,
@@ -4191,6 +5823,10 @@ class $$PlannedMealsTableTableManager
                 recipeId: recipeId,
                 customTitle: customTitle,
                 locked: locked,
+                servings: servings,
+                turnedOutWell: turnedOutWell,
+                outcomeMarkedAt: outcomeMarkedAt,
+                ingredientsDeductedAt: ingredientsDeductedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4202,6 +5838,10 @@ class $$PlannedMealsTableTableManager
                 Value<String?> recipeId = const Value.absent(),
                 Value<String?> customTitle = const Value.absent(),
                 Value<bool> locked = const Value.absent(),
+                Value<int> servings = const Value.absent(),
+                Value<bool> turnedOutWell = const Value.absent(),
+                Value<DateTime?> outcomeMarkedAt = const Value.absent(),
+                Value<DateTime?> ingredientsDeductedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PlannedMealsCompanion.insert(
                 id: id,
@@ -4211,6 +5851,10 @@ class $$PlannedMealsTableTableManager
                 recipeId: recipeId,
                 customTitle: customTitle,
                 locked: locked,
+                servings: servings,
+                turnedOutWell: turnedOutWell,
+                outcomeMarkedAt: outcomeMarkedAt,
+                ingredientsDeductedAt: ingredientsDeductedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4522,6 +6166,842 @@ typedef $$ShoppingItemsTableProcessedTableManager =
       ShoppingItemRow,
       PrefetchHooks Function()
     >;
+typedef $$ShopClosedWeekdaysTableCreateCompanionBuilder =
+    ShopClosedWeekdaysCompanion Function({Value<int> weekday});
+typedef $$ShopClosedWeekdaysTableUpdateCompanionBuilder =
+    ShopClosedWeekdaysCompanion Function({Value<int> weekday});
+
+class $$ShopClosedWeekdaysTableFilterComposer
+    extends Composer<_$AppDatabase, $ShopClosedWeekdaysTable> {
+  $$ShopClosedWeekdaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ShopClosedWeekdaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $ShopClosedWeekdaysTable> {
+  $$ShopClosedWeekdaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ShopClosedWeekdaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ShopClosedWeekdaysTable> {
+  $$ShopClosedWeekdaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get weekday =>
+      $composableBuilder(column: $table.weekday, builder: (column) => column);
+}
+
+class $$ShopClosedWeekdaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ShopClosedWeekdaysTable,
+          ShopClosedWeekdayRow,
+          $$ShopClosedWeekdaysTableFilterComposer,
+          $$ShopClosedWeekdaysTableOrderingComposer,
+          $$ShopClosedWeekdaysTableAnnotationComposer,
+          $$ShopClosedWeekdaysTableCreateCompanionBuilder,
+          $$ShopClosedWeekdaysTableUpdateCompanionBuilder,
+          (
+            ShopClosedWeekdayRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ShopClosedWeekdaysTable,
+              ShopClosedWeekdayRow
+            >,
+          ),
+          ShopClosedWeekdayRow,
+          PrefetchHooks Function()
+        > {
+  $$ShopClosedWeekdaysTableTableManager(
+    _$AppDatabase db,
+    $ShopClosedWeekdaysTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ShopClosedWeekdaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ShopClosedWeekdaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ShopClosedWeekdaysTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({Value<int> weekday = const Value.absent()}) =>
+                  ShopClosedWeekdaysCompanion(weekday: weekday),
+          createCompanionCallback:
+              ({Value<int> weekday = const Value.absent()}) =>
+                  ShopClosedWeekdaysCompanion.insert(weekday: weekday),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ShopClosedWeekdaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ShopClosedWeekdaysTable,
+      ShopClosedWeekdayRow,
+      $$ShopClosedWeekdaysTableFilterComposer,
+      $$ShopClosedWeekdaysTableOrderingComposer,
+      $$ShopClosedWeekdaysTableAnnotationComposer,
+      $$ShopClosedWeekdaysTableCreateCompanionBuilder,
+      $$ShopClosedWeekdaysTableUpdateCompanionBuilder,
+      (
+        ShopClosedWeekdayRow,
+        BaseReferences<
+          _$AppDatabase,
+          $ShopClosedWeekdaysTable,
+          ShopClosedWeekdayRow
+        >,
+      ),
+      ShopClosedWeekdayRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ShopClosedDatesTableCreateCompanionBuilder =
+    ShopClosedDatesCompanion Function({
+      required String id,
+      required String date,
+      Value<String?> name,
+      Value<int> rowid,
+    });
+typedef $$ShopClosedDatesTableUpdateCompanionBuilder =
+    ShopClosedDatesCompanion Function({
+      Value<String> id,
+      Value<String> date,
+      Value<String?> name,
+      Value<int> rowid,
+    });
+
+class $$ShopClosedDatesTableFilterComposer
+    extends Composer<_$AppDatabase, $ShopClosedDatesTable> {
+  $$ShopClosedDatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ShopClosedDatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ShopClosedDatesTable> {
+  $$ShopClosedDatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ShopClosedDatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ShopClosedDatesTable> {
+  $$ShopClosedDatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+}
+
+class $$ShopClosedDatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ShopClosedDatesTable,
+          ShopClosedDateRow,
+          $$ShopClosedDatesTableFilterComposer,
+          $$ShopClosedDatesTableOrderingComposer,
+          $$ShopClosedDatesTableAnnotationComposer,
+          $$ShopClosedDatesTableCreateCompanionBuilder,
+          $$ShopClosedDatesTableUpdateCompanionBuilder,
+          (
+            ShopClosedDateRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ShopClosedDatesTable,
+              ShopClosedDateRow
+            >,
+          ),
+          ShopClosedDateRow,
+          PrefetchHooks Function()
+        > {
+  $$ShopClosedDatesTableTableManager(
+    _$AppDatabase db,
+    $ShopClosedDatesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ShopClosedDatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ShopClosedDatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ShopClosedDatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> date = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ShopClosedDatesCompanion(
+                id: id,
+                date: date,
+                name: name,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String date,
+                Value<String?> name = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ShopClosedDatesCompanion.insert(
+                id: id,
+                date: date,
+                name: name,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ShopClosedDatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ShopClosedDatesTable,
+      ShopClosedDateRow,
+      $$ShopClosedDatesTableFilterComposer,
+      $$ShopClosedDatesTableOrderingComposer,
+      $$ShopClosedDatesTableAnnotationComposer,
+      $$ShopClosedDatesTableCreateCompanionBuilder,
+      $$ShopClosedDatesTableUpdateCompanionBuilder,
+      (
+        ShopClosedDateRow,
+        BaseReferences<_$AppDatabase, $ShopClosedDatesTable, ShopClosedDateRow>,
+      ),
+      ShopClosedDateRow,
+      PrefetchHooks Function()
+    >;
+typedef $$InventoryItemsTableCreateCompanionBuilder =
+    InventoryItemsCompanion Function({
+      required String id,
+      Value<int> schemaVersion,
+      required String name,
+      required double amount,
+      required String unit,
+      Value<String> note,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$InventoryItemsTableUpdateCompanionBuilder =
+    InventoryItemsCompanion Function({
+      Value<String> id,
+      Value<int> schemaVersion,
+      Value<String> name,
+      Value<double> amount,
+      Value<String> unit,
+      Value<String> note,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$InventoryItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $InventoryItemsTable> {
+  $$InventoryItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get schemaVersion => $composableBuilder(
+    column: $table.schemaVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$InventoryItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $InventoryItemsTable> {
+  $$InventoryItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get schemaVersion => $composableBuilder(
+    column: $table.schemaVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$InventoryItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InventoryItemsTable> {
+  $$InventoryItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get schemaVersion => $composableBuilder(
+    column: $table.schemaVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$InventoryItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InventoryItemsTable,
+          InventoryItemRow,
+          $$InventoryItemsTableFilterComposer,
+          $$InventoryItemsTableOrderingComposer,
+          $$InventoryItemsTableAnnotationComposer,
+          $$InventoryItemsTableCreateCompanionBuilder,
+          $$InventoryItemsTableUpdateCompanionBuilder,
+          (
+            InventoryItemRow,
+            BaseReferences<
+              _$AppDatabase,
+              $InventoryItemsTable,
+              InventoryItemRow
+            >,
+          ),
+          InventoryItemRow,
+          PrefetchHooks Function()
+        > {
+  $$InventoryItemsTableTableManager(
+    _$AppDatabase db,
+    $InventoryItemsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InventoryItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InventoryItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InventoryItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> schemaVersion = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double> amount = const Value.absent(),
+                Value<String> unit = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => InventoryItemsCompanion(
+                id: id,
+                schemaVersion: schemaVersion,
+                name: name,
+                amount: amount,
+                unit: unit,
+                note: note,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<int> schemaVersion = const Value.absent(),
+                required String name,
+                required double amount,
+                required String unit,
+                Value<String> note = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => InventoryItemsCompanion.insert(
+                id: id,
+                schemaVersion: schemaVersion,
+                name: name,
+                amount: amount,
+                unit: unit,
+                note: note,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$InventoryItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InventoryItemsTable,
+      InventoryItemRow,
+      $$InventoryItemsTableFilterComposer,
+      $$InventoryItemsTableOrderingComposer,
+      $$InventoryItemsTableAnnotationComposer,
+      $$InventoryItemsTableCreateCompanionBuilder,
+      $$InventoryItemsTableUpdateCompanionBuilder,
+      (
+        InventoryItemRow,
+        BaseReferences<_$AppDatabase, $InventoryItemsTable, InventoryItemRow>,
+      ),
+      InventoryItemRow,
+      PrefetchHooks Function()
+    >;
+typedef $$MealEndTimesTableCreateCompanionBuilder =
+    MealEndTimesCompanion Function({
+      required String slot,
+      required int hour,
+      required int minute,
+      Value<int> rowid,
+    });
+typedef $$MealEndTimesTableUpdateCompanionBuilder =
+    MealEndTimesCompanion Function({
+      Value<String> slot,
+      Value<int> hour,
+      Value<int> minute,
+      Value<int> rowid,
+    });
+
+class $$MealEndTimesTableFilterComposer
+    extends Composer<_$AppDatabase, $MealEndTimesTable> {
+  $$MealEndTimesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get slot => $composableBuilder(
+    column: $table.slot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get hour => $composableBuilder(
+    column: $table.hour,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minute => $composableBuilder(
+    column: $table.minute,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MealEndTimesTableOrderingComposer
+    extends Composer<_$AppDatabase, $MealEndTimesTable> {
+  $$MealEndTimesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get slot => $composableBuilder(
+    column: $table.slot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get hour => $composableBuilder(
+    column: $table.hour,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minute => $composableBuilder(
+    column: $table.minute,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MealEndTimesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MealEndTimesTable> {
+  $$MealEndTimesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get slot =>
+      $composableBuilder(column: $table.slot, builder: (column) => column);
+
+  GeneratedColumn<int> get hour =>
+      $composableBuilder(column: $table.hour, builder: (column) => column);
+
+  GeneratedColumn<int> get minute =>
+      $composableBuilder(column: $table.minute, builder: (column) => column);
+}
+
+class $$MealEndTimesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MealEndTimesTable,
+          MealEndTimeRow,
+          $$MealEndTimesTableFilterComposer,
+          $$MealEndTimesTableOrderingComposer,
+          $$MealEndTimesTableAnnotationComposer,
+          $$MealEndTimesTableCreateCompanionBuilder,
+          $$MealEndTimesTableUpdateCompanionBuilder,
+          (
+            MealEndTimeRow,
+            BaseReferences<_$AppDatabase, $MealEndTimesTable, MealEndTimeRow>,
+          ),
+          MealEndTimeRow,
+          PrefetchHooks Function()
+        > {
+  $$MealEndTimesTableTableManager(_$AppDatabase db, $MealEndTimesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MealEndTimesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MealEndTimesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MealEndTimesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> slot = const Value.absent(),
+                Value<int> hour = const Value.absent(),
+                Value<int> minute = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MealEndTimesCompanion(
+                slot: slot,
+                hour: hour,
+                minute: minute,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String slot,
+                required int hour,
+                required int minute,
+                Value<int> rowid = const Value.absent(),
+              }) => MealEndTimesCompanion.insert(
+                slot: slot,
+                hour: hour,
+                minute: minute,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MealEndTimesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MealEndTimesTable,
+      MealEndTimeRow,
+      $$MealEndTimesTableFilterComposer,
+      $$MealEndTimesTableOrderingComposer,
+      $$MealEndTimesTableAnnotationComposer,
+      $$MealEndTimesTableCreateCompanionBuilder,
+      $$MealEndTimesTableUpdateCompanionBuilder,
+      (
+        MealEndTimeRow,
+        BaseReferences<_$AppDatabase, $MealEndTimesTable, MealEndTimeRow>,
+      ),
+      MealEndTimeRow,
+      PrefetchHooks Function()
+    >;
+typedef $$AppSettingsTableCreateCompanionBuilder =
+    AppSettingsCompanion Function({
+      required String key,
+      required String value,
+      Value<int> rowid,
+    });
+typedef $$AppSettingsTableUpdateCompanionBuilder =
+    AppSettingsCompanion Function({
+      Value<String> key,
+      Value<String> value,
+      Value<int> rowid,
+    });
+
+class $$AppSettingsTableFilterComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppSettingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppSettingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppSettingsTable> {
+  $$AppSettingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$AppSettingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppSettingsTable,
+          AppSettingRow,
+          $$AppSettingsTableFilterComposer,
+          $$AppSettingsTableOrderingComposer,
+          $$AppSettingsTableAnnotationComposer,
+          $$AppSettingsTableCreateCompanionBuilder,
+          $$AppSettingsTableUpdateCompanionBuilder,
+          (
+            AppSettingRow,
+            BaseReferences<_$AppDatabase, $AppSettingsTable, AppSettingRow>,
+          ),
+          AppSettingRow,
+          PrefetchHooks Function()
+        > {
+  $$AppSettingsTableTableManager(_$AppDatabase db, $AppSettingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppSettingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppSettingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AppSettingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppSettingsCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String value,
+                Value<int> rowid = const Value.absent(),
+              }) => AppSettingsCompanion.insert(
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppSettingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppSettingsTable,
+      AppSettingRow,
+      $$AppSettingsTableFilterComposer,
+      $$AppSettingsTableOrderingComposer,
+      $$AppSettingsTableAnnotationComposer,
+      $$AppSettingsTableCreateCompanionBuilder,
+      $$AppSettingsTableUpdateCompanionBuilder,
+      (
+        AppSettingRow,
+        BaseReferences<_$AppDatabase, $AppSettingsTable, AppSettingRow>,
+      ),
+      AppSettingRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4536,4 +7016,14 @@ class $AppDatabaseManager {
       $$PlannedMealsTableTableManager(_db, _db.plannedMeals);
   $$ShoppingItemsTableTableManager get shoppingItems =>
       $$ShoppingItemsTableTableManager(_db, _db.shoppingItems);
+  $$ShopClosedWeekdaysTableTableManager get shopClosedWeekdays =>
+      $$ShopClosedWeekdaysTableTableManager(_db, _db.shopClosedWeekdays);
+  $$ShopClosedDatesTableTableManager get shopClosedDates =>
+      $$ShopClosedDatesTableTableManager(_db, _db.shopClosedDates);
+  $$InventoryItemsTableTableManager get inventoryItems =>
+      $$InventoryItemsTableTableManager(_db, _db.inventoryItems);
+  $$MealEndTimesTableTableManager get mealEndTimes =>
+      $$MealEndTimesTableTableManager(_db, _db.mealEndTimes);
+  $$AppSettingsTableTableManager get appSettings =>
+      $$AppSettingsTableTableManager(_db, _db.appSettings);
 }

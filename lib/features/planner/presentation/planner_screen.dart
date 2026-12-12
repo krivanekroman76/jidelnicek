@@ -2,14 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants.dart';
 import '../../../core/strings.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/id_generator.dart';
+import '../../../core/utils/number_utils.dart';
+import '../../inventory/data/inventory_providers.dart';
 import '../../recipes/data/recipe_providers.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../settings/data/meal_schedule_providers.dart';
+import '../../settings/data/settings_providers.dart';
+import '../../settings/data/shop_schedule_providers.dart';
+import '../../settings/domain/settings_repository.dart';
+import '../../settings/domain/shop_schedule.dart';
 import '../data/planner_providers.dart';
+import '../domain/inventory_deduction.dart';
 import '../domain/meal_slot.dart';
+import '../domain/meal_timing.dart';
 import '../domain/planned_meal.dart';
+import '../domain/planner_day_info.dart';
 
 /// Weekly meal planner screen displaying Monday through Sunday with 5 slots per day.
 class PlannerScreen extends ConsumerWidget {
@@ -206,6 +217,10 @@ class _DayCard extends ConsumerWidget {
         recipeId: result.recipeId,
         customTitle: result.customTitle?.trim(),
         locked: existing?.locked ?? false,
+        servings: result.servings,
+        turnedOutWell: existing?.turnedOutWell ?? false,
+        outcomeMarkedAt: existing?.outcomeMarkedAt,
+        ingredientsDeductedAt: existing?.ingredientsDeductedAt,
       );
       await repo.saveMeal(meal);
     }
@@ -214,9 +229,27 @@ class _DayCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final isToday = AppDateUtils.isSameDay(day, DateTime.now());
+    final schedule =
+        ref.watch(shopScheduleStreamProvider).value ?? const ShopSchedule();
+    final now = ref.watch(nowProvider);
+
+    final dayInfo = computePlannerDayInfo(
+      date: day,
+      now: now,
+      schedule: schedule,
+    );
+
+    Color? cardColor;
+    if (dayInfo.isToday) {
+      cardColor = theme.colorScheme.primaryContainer.withValues(alpha: 0.35);
+    } else if (dayInfo.isTomorrow) {
+      cardColor = theme.colorScheme.tertiaryContainer.withValues(alpha: 0.35);
+    } else if (dayInfo.shopClosed) {
+      cardColor = theme.colorScheme.errorContainer.withValues(alpha: 0.3);
+    }
 
     return Card(
+      color: cardColor,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -229,27 +262,74 @@ class _DayCard extends ConsumerWidget {
                     AppDateUtils.formatDayHeader(day),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: isToday ? theme.colorScheme.primary : null,
+                      color: dayInfo.isToday ? theme.colorScheme.primary : null,
                     ),
                   ),
                 ),
-                if (isToday)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      AppStrings.today,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer,
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    if (dayInfo.isToday)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          AppStrings.today,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+                    if (dayInfo.isTomorrow)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.tertiaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          AppStrings.tomorrow,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onTertiaryContainer,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    if (dayInfo.shopClosed)
+                      Tooltip(
+                        message: dayInfo.closedReason ?? AppStrings.shopClosed,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.errorContainer,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: theme.colorScheme.error),
+                          ),
+                          child: Text(
+                            AppStrings.shopClosed,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onErrorContainer,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -280,7 +360,7 @@ class _DayCard extends ConsumerWidget {
   }
 }
 
-class _MealSlotRow extends StatelessWidget {
+class _MealSlotRow extends ConsumerWidget {
   const _MealSlotRow({
     required this.slot,
     required this.meal,
@@ -297,8 +377,89 @@ class _MealSlotRow extends StatelessWidget {
   final ValueChanged<PlannedMeal> onToggleLock;
   final ValueChanged<String> onOpenRecipe;
 
+  Future<void> _handleInventoryDeduction(
+    BuildContext context,
+    WidgetRef ref,
+    PlannedMeal meal,
+    Recipe? recipe,
+    InventoryDeductionMode mode,
+  ) async {
+    if (recipe == null || recipe.ingredients.isEmpty) return;
+
+    final recipeServings = recipe.servings > 0 ? recipe.servings : AppConstants.defaultServings;
+    final scalingFactor = meal.servings / recipeServings;
+
+    if (mode == InventoryDeductionMode.ask) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text(AppStrings.deductIngredientsTitle),
+          content: SizedBox(
+            width: 380,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final ing in recipe.ingredients)
+                  ListTile(
+                    title: Text(ing.name),
+                    trailing: Text(
+                      '${NumberUtils.formatAmount(ing.amount * scalingFactor)} ${ing.unit.label}',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(AppStrings.skipDeductionAction),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(AppStrings.deductIngredientsAction),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true || !context.mounted) return;
+    }
+
+    final inventoryRepo = ref.read(inventoryRepositoryProvider);
+    final inventory = await inventoryRepo.getItems();
+
+    // Scale ingredients by meal servings ratio
+    final scaledIngredients = recipe.ingredients.map((ing) {
+      return ing.copyWith(amount: ing.amount * scalingFactor);
+    }).toList();
+
+    final deductionRes = computeInventoryDeduction(
+      currentInventory: inventory,
+      ingredients: scaledIngredients,
+    );
+
+    for (final updatedItem in deductionRes.updatedInventory) {
+      await inventoryRepo.saveItem(updatedItem);
+    }
+
+    await ref.read(plannerRepositoryProvider).setIngredientsDeductedAt(
+          meal.id,
+          DateTime.now(),
+        );
+
+    if (deductionRes.skippedIngredients.isNotEmpty && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Některé suroviny nebyly nalezeny nebo měly nekompatibilní jednotky: ${deductionRes.skippedIngredients.join(', ')}',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final currentMeal = meal;
     final linkedRecipe = currentMeal?.recipeId != null
@@ -308,6 +469,28 @@ class _MealSlotRow extends StatelessWidget {
     final hasContent =
         linkedRecipe != null || (customTitle != null && customTitle.isNotEmpty);
 
+    final now = ref.watch(nowProvider);
+    final mealTimes = ref.watch(mealScheduleStreamProvider).value ?? const {};
+    final isPast = currentMeal != null
+        ? isMealPast(
+            date: currentMeal.date,
+            slot: slot,
+            now: now,
+            mealTimes: mealTimes,
+          )
+        : false;
+
+    final defaultTime = switch (slot) {
+      MealSlot.breakfast => const TimeOfDay(hour: 9, minute: 0),
+      MealSlot.morningSnack => const TimeOfDay(hour: 10, minute: 30),
+      MealSlot.lunch => const TimeOfDay(hour: 13, minute: 30),
+      MealSlot.afternoonSnack => const TimeOfDay(hour: 16, minute: 0),
+      MealSlot.dinner => const TimeOfDay(hour: 20, minute: 0),
+    };
+    final endTime = mealTimes[slot] ?? defaultTime;
+    final timeStr =
+        '${endTime.hour.toString().padLeft(2, '0')}:${endTime.minute.toString().padLeft(2, '0')}';
+
     return InkWell(
       onTap: onPick,
       borderRadius: BorderRadius.circular(8),
@@ -316,7 +499,7 @@ class _MealSlotRow extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(
-              width: 118,
+              width: 96,
               child: Text(
                 slot.label,
                 style: theme.textTheme.labelMedium?.copyWith(
@@ -324,7 +507,7 @@ class _MealSlotRow extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
             Expanded(
               child: linkedRecipe != null
                   ? Align(
@@ -340,7 +523,7 @@ class _MealSlotRow extends StatelessWidget {
                               horizontal: 2,
                             ),
                             child: Text(
-                              linkedRecipe.title,
+                              '${linkedRecipe.title} (${currentMeal?.servings ?? 4} p.)',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: theme.colorScheme.primary,
                                 fontWeight: FontWeight.w500,
@@ -355,7 +538,7 @@ class _MealSlotRow extends StatelessWidget {
                     )
                   : hasContent
                       ? Text(
-                          customTitle!,
+                          '${customTitle!} (${currentMeal?.servings ?? 4} p.)',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w500,
                           ),
@@ -369,6 +552,52 @@ class _MealSlotRow extends StatelessWidget {
                           ),
                         ),
             ),
+            if (currentMeal != null && hasContent)
+              Tooltip(
+                message: isPast
+                    ? AppStrings.markTurnedOutWell
+                    : AppStrings.markTurnedOutWellDisabled(timeStr),
+                child: Checkbox(
+                  value: currentMeal.turnedOutWell,
+                  onChanged: isPast
+                      ? (val) async {
+                          final isChecked = val ?? false;
+                          final repo = ref.read(plannerRepositoryProvider);
+                          final recipeRepo = ref.read(recipeRepositoryProvider);
+
+                          await repo.setTurnedOutWell(
+                            currentMeal.id,
+                            isChecked,
+                            isChecked ? DateTime.now() : null,
+                          );
+
+                          if (isChecked && currentMeal.recipeId != null) {
+                            await recipeRepo.setCooked(
+                              currentMeal.recipeId!,
+                              true,
+                            );
+
+                            if (currentMeal.ingredientsDeductedAt == null) {
+                              final deductionMode = ref
+                                      .read(inventoryDeductionModeStreamProvider)
+                                      .value ??
+                                  InventoryDeductionMode.ask;
+                              if (deductionMode != InventoryDeductionMode.never) {
+                                if (!context.mounted) return;
+                                await _handleInventoryDeduction(
+                                  context,
+                                  ref,
+                                  currentMeal,
+                                  linkedRecipe,
+                                  deductionMode,
+                                );
+                              }
+                            }
+                          }
+                        }
+                      : null,
+                ),
+              ),
             if (currentMeal != null) ...[
               IconButton(
                 tooltip: AppStrings.editSlotTooltip,
@@ -407,11 +636,13 @@ class _MealPickerResult {
   const _MealPickerResult({
     this.recipeId,
     this.customTitle,
+    this.servings = 4,
     this.clear = false,
   });
 
   final String? recipeId;
   final String? customTitle;
+  final int servings;
   final bool clear;
 }
 
@@ -435,6 +666,7 @@ class _MealPickerDialog extends StatefulWidget {
 class _MealPickerDialogState extends State<_MealPickerDialog> {
   late bool _useCustomMode;
   late TextEditingController _customController;
+  late TextEditingController _servingsController;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -442,16 +674,25 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
   void initState() {
     super.initState();
     final existingCustom = widget.existing?.customTitle ?? '';
-    _useCustomMode =
-        widget.existing != null && widget.existing?.recipeId == null && existingCustom.isNotEmpty;
+    _useCustomMode = widget.existing != null &&
+        widget.existing?.recipeId == null &&
+        existingCustom.isNotEmpty;
     _customController = TextEditingController(text: existingCustom);
+    _servingsController = TextEditingController(
+      text: (widget.existing?.servings ?? 4).toString(),
+    );
   }
 
   @override
   void dispose() {
     _customController.dispose();
+    _servingsController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  int get _servings {
+    return int.tryParse(_servingsController.text) ?? 4;
   }
 
   @override
@@ -464,13 +705,55 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
     }).toList();
 
     return AlertDialog(
-      title: Text('${widget.slot.label} • ${AppDateUtils.formatDayHeader(widget.day)}'),
+      title: Text(
+        '${widget.slot.label} • ${AppDateUtils.formatDayHeader(widget.day)}',
+      ),
       content: SizedBox(
         width: 440,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    AppStrings.servingsLabel,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () {
+                    final current = _servings;
+                    if (current > 1) {
+                      setState(() {
+                        _servingsController.text = (current - 1).toString();
+                      });
+                    }
+                  },
+                ),
+                SizedBox(
+                  width: 48,
+                  child: TextField(
+                    controller: _servingsController,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    decoration: const InputDecoration(isDense: true),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: () {
+                    final current = _servings;
+                    setState(() {
+                      _servingsController.text = (current + 1).toString();
+                    });
+                  },
+                ),
+              ],
+            ),
+            const Divider(height: 24),
             SegmentedButton<bool>(
               segments: const [
                 ButtonSegment(
@@ -501,8 +784,12 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
                 textCapitalization: TextCapitalization.sentences,
                 onSubmitted: (value) {
                   if (value.trim().isNotEmpty) {
-                    Navigator.of(context)
-                        .pop(_MealPickerResult(customTitle: value.trim()));
+                    Navigator.of(context).pop(
+                      _MealPickerResult(
+                        customTitle: value.trim(),
+                        servings: _servings,
+                      ),
+                    );
                   }
                 },
               )
@@ -517,7 +804,7 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
               ),
               const SizedBox(height: 12),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 280),
+                constraints: const BoxConstraints(maxHeight: 240),
                 child: widget.recipes.isEmpty
                     ? const Padding(
                         padding: EdgeInsets.symmetric(vertical: 16),
@@ -541,22 +828,29 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
                                 const Divider(height: 1),
                             itemBuilder: (context, index) {
                               final recipe = filteredRecipes[index];
-                              final isSelected =
-                                  widget.existing?.recipeId == recipe.id;
                               return ListTile(
                                 title: Text(recipe.title),
-                                subtitle: recipe.courses.isNotEmpty
+                                subtitle: recipe.description.isNotEmpty
                                     ? Text(
-                                        recipe.courses
-                                            .map((c) => c.label)
-                                            .join(', '),
+                                        recipe.description,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       )
                                     : null,
-                                trailing: isSelected
-                                    ? const Icon(Icons.check)
+                                trailing: recipe.cooked
+                                    ? Icon(
+                                        Icons.verified_outlined,
+                                        size: 18,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      )
                                     : null,
                                 onTap: () => Navigator.of(context).pop(
-                                  _MealPickerResult(recipeId: recipe.id),
+                                  _MealPickerResult(
+                                    recipeId: recipe.id,
+                                    servings: _servings,
+                                  ),
                                 ),
                               );
                             },
@@ -569,20 +863,29 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
       actions: [
         if (widget.existing != null)
           TextButton(
-            onPressed: () => Navigator.of(context)
-                .pop(const _MealPickerResult(clear: true)),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () =>
+                Navigator.of(context).pop(const _MealPickerResult(clear: true)),
             child: const Text(AppStrings.clearSlot),
           ),
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).pop(null),
           child: const Text(AppStrings.cancel),
         ),
         if (_useCustomMode)
-          FilledButton(
+          ElevatedButton(
             onPressed: () {
-              final text = _customController.text.trim();
-              if (text.isEmpty) return;
-              Navigator.of(context).pop(_MealPickerResult(customTitle: text));
+              final val = _customController.text.trim();
+              if (val.isNotEmpty) {
+                Navigator.of(context).pop(
+                  _MealPickerResult(
+                    customTitle: val,
+                    servings: _servings,
+                  ),
+                );
+              }
             },
             child: const Text(AppStrings.save),
           ),

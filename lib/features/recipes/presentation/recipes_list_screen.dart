@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,8 +8,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/strings.dart';
 import '../data/recipe_providers.dart';
 import '../domain/recipe.dart';
+import '../domain/recipe_transfer.dart';
 
-/// Displays all saved recipes with live search and quick creation.
+/// Displays all saved recipes with live search, export/import, and quick creation.
 class RecipesListScreen extends ConsumerStatefulWidget {
   const RecipesListScreen({super.key});
 
@@ -33,13 +37,245 @@ class _RecipesListScreenState extends ConsumerState<RecipesListScreen> {
     }).toList();
   }
 
+  Future<void> _exportRecipes(BuildContext context, List<Recipe> recipes) async {
+    if (recipes.isEmpty) return;
+
+    final selectedIds = <String>{for (final r in recipes) r.id};
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text(AppStrings.exportRecipes),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(
+                        () => selectedIds.addAll(recipes.map((r) => r.id)),
+                      ),
+                      child: const Text(AppStrings.exportSelectAll),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() => selectedIds.clear()),
+                      child: const Text(AppStrings.exportDeselectAll),
+                    ),
+                  ],
+                ),
+                const Divider(),
+                SizedBox(
+                  height: 300,
+                  width: double.maxFinite,
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final recipe in recipes)
+                        CheckboxListTile(
+                          title: Text(recipe.title),
+                          value: selectedIds.contains(recipe.id),
+                          onChanged: (val) {
+                            setState(() {
+                              if (val == true) {
+                                selectedIds.add(recipe.id);
+                              } else {
+                                selectedIds.remove(recipe.id);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            ElevatedButton(
+              onPressed: selectedIds.isEmpty
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(true),
+              child: Text(AppStrings.exportCount(selectedIds.length)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || selectedIds.isEmpty) return;
+
+    final recipesToExport =
+        recipes.where((r) => selectedIds.contains(r.id)).toList();
+    final jsonContent =
+        RecipeTransferService.exportRecipesToJson(recipesToExport);
+
+    try {
+      final bytes = utf8.encode(jsonContent);
+      final fileName =
+          'jidelnicek_recipes_${DateTime.now().millisecondsSinceEpoch}.json';
+
+      final path = await FilePicker.saveFile(
+        dialogTitle: AppStrings.exportRecipes,
+        fileName: fileName,
+        bytes: Uint8List.fromList(bytes),
+      );
+
+      if (path != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(AppStrings.exportSuccess)),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${AppStrings.errorGeneric}\n$e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _importRecipes(
+    BuildContext context,
+    WidgetRef ref,
+    List<Recipe> existingRecipes,
+  ) async {
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+
+      if (picked.isEmpty) return;
+      final file = picked.single;
+      final bytes = await file.xFile.readAsBytes();
+      final jsonString = utf8.decode(bytes);
+
+      final preview =
+          RecipeTransferService.validateAndPreviewImport(jsonString, existingRecipes);
+      var selectedPolicy = ImportPolicy.skip;
+
+      if (!context.mounted) return;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            title: const Text(AppStrings.importTitle),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(AppStrings.importPreviewNew(preview.newCount)),
+                const SizedBox(height: 6),
+                Text(AppStrings.importPreviewDuplicates(preview.duplicateCount)),
+                if (preview.duplicateCount > 0) ...[
+                  const SizedBox(height: 16),
+                  const Text(
+                    AppStrings.importPolicyLabel,
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<ImportPolicy>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ImportPolicy.skip,
+                        label: Text('Přeskočit'),
+                      ),
+                      ButtonSegment(
+                        value: ImportPolicy.importAsCopy,
+                        label: Text('Kopie'),
+                      ),
+                      ButtonSegment(
+                        value: ImportPolicy.overwrite,
+                        label: Text('Přepsat'),
+                      ),
+                    ],
+                    selected: {selectedPolicy},
+                    onSelectionChanged: (set) =>
+                        setState(() => selectedPolicy = set.first),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text(AppStrings.cancel),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text(AppStrings.importConfirm),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (confirmed != true) return;
+
+      final finalRecipes = RecipeTransferService.processImport(
+        preview.allImported,
+        existingRecipes,
+        selectedPolicy,
+      );
+
+      final repo = ref.read(recipeRepositoryProvider);
+      for (final recipe in finalRecipes) {
+        await repo.saveRecipe(recipe);
+      }
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppStrings.importSuccess(preview.allImported.length)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        final message = e is FormatException
+            ? e.message
+            : '${AppStrings.errorGeneric}\n$e';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final recipesAsync = ref.watch(recipesListProvider);
+    final recipes = recipesAsync.value ?? const [];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.recipesTitle),
+        actions: [
+          IconButton(
+            tooltip: AppStrings.exportRecipes,
+            icon: const Icon(Icons.upload_file_outlined),
+            onPressed:
+                recipes.isEmpty ? null : () => _exportRecipes(context, recipes),
+          ),
+          IconButton(
+            tooltip: AppStrings.importRecipes,
+            icon: const Icon(Icons.download_outlined),
+            onPressed: () => _importRecipes(context, ref, recipes),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/recipes/new'),
@@ -78,8 +314,8 @@ class _RecipesListScreenState extends ConsumerState<RecipesListScreen> {
                   child: Text('${AppStrings.errorGeneric}\n$error'),
                 ),
               ),
-              data: (recipes) {
-                if (recipes.isEmpty) {
+              data: (recipeList) {
+                if (recipeList.isEmpty) {
                   return const Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
@@ -107,7 +343,7 @@ class _RecipesListScreenState extends ConsumerState<RecipesListScreen> {
                   );
                 }
 
-                final filtered = _filterRecipes(recipes);
+                final filtered = _filterRecipes(recipeList);
                 if (filtered.isEmpty) {
                   return const Center(
                     child: Padding(
@@ -232,10 +468,18 @@ class _MetaChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Chip(
-      avatar: Icon(icon, size: 16),
-      label: Text(label),
-      visualDensity: VisualDensity.compact,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14),
+            const SizedBox(width: 4),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      ),
     );
   }
 }

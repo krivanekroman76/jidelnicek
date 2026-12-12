@@ -15,6 +15,10 @@ class PlannedMeal {
     this.recipeId,
     this.customTitle,
     this.locked = false,
+    this.servings = AppConstants.defaultServings,
+    this.turnedOutWell = false,
+    this.outcomeMarkedAt,
+    this.ingredientsDeductedAt,
   }) : date = AppDateUtils.dateOnly(date);
 
   final String id;
@@ -24,6 +28,10 @@ class PlannedMeal {
   final String? recipeId;
   final String? customTitle;
   final bool locked;
+  final int servings;
+  final bool turnedOutWell;
+  final DateTime? outcomeMarkedAt;
+  final DateTime? ingredientsDeductedAt;
 
   PlannedMeal copyWith({
     String? id,
@@ -35,6 +43,12 @@ class PlannedMeal {
     String? customTitle,
     bool clearCustomTitle = false,
     bool? locked,
+    int? servings,
+    bool? turnedOutWell,
+    DateTime? outcomeMarkedAt,
+    bool clearOutcomeMarkedAt = false,
+    DateTime? ingredientsDeductedAt,
+    bool clearIngredientsDeductedAt = false,
   }) {
     return PlannedMeal(
       id: id ?? this.id,
@@ -44,6 +58,14 @@ class PlannedMeal {
       recipeId: clearRecipeId ? null : (recipeId ?? this.recipeId),
       customTitle: clearCustomTitle ? null : (customTitle ?? this.customTitle),
       locked: locked ?? this.locked,
+      servings: servings ?? this.servings,
+      turnedOutWell: turnedOutWell ?? this.turnedOutWell,
+      outcomeMarkedAt: clearOutcomeMarkedAt
+          ? null
+          : (outcomeMarkedAt ?? this.outcomeMarkedAt),
+      ingredientsDeductedAt: clearIngredientsDeductedAt
+          ? null
+          : (ingredientsDeductedAt ?? this.ingredientsDeductedAt),
     );
   }
 
@@ -56,6 +78,10 @@ class PlannedMeal {
       'recipeId': recipeId,
       'customTitle': customTitle,
       'locked': locked,
+      'servings': servings,
+      'turnedOutWell': turnedOutWell,
+      'outcomeMarkedAt': outcomeMarkedAt?.toIso8601String(),
+      'ingredientsDeductedAt': ingredientsDeductedAt?.toIso8601String(),
     };
   }
 
@@ -71,6 +97,15 @@ class PlannedMeal {
       recipeId: json['recipeId'] as String?,
       customTitle: json['customTitle'] as String?,
       locked: json['locked'] as bool? ?? false,
+      servings: (json['servings'] as num?)?.toInt() ??
+          AppConstants.defaultServings,
+      turnedOutWell: json['turnedOutWell'] as bool? ?? false,
+      outcomeMarkedAt: json['outcomeMarkedAt'] != null
+          ? DateTime.parse(json['outcomeMarkedAt'] as String)
+          : null,
+      ingredientsDeductedAt: json['ingredientsDeductedAt'] != null
+          ? DateTime.parse(json['ingredientsDeductedAt'] as String)
+          : null,
     );
   }
 
@@ -84,10 +119,25 @@ class PlannedMeal {
         other.slot == slot &&
         other.recipeId == recipeId &&
         other.customTitle == customTitle &&
-        other.locked == locked;
+        other.locked == locked &&
+        other.servings == servings &&
+        other.turnedOutWell == turnedOutWell &&
+        other.outcomeMarkedAt == outcomeMarkedAt &&
+        other.ingredientsDeductedAt == ingredientsDeductedAt;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, schemaVersion, date, slot, recipeId, customTitle, locked);
+  int get hashCode => Object.hash(
+        id,
+        schemaVersion,
+        date,
+        slot,
+        recipeId,
+        customTitle,
+        locked,
+        servings,
+        turnedOutWell,
+        outcomeMarkedAt,
+        ingredientsDeductedAt,
+      );
 }

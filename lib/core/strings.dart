@@ -9,6 +9,7 @@ abstract final class AppStrings {
   static const String navPlanner = 'Plánovač';
   static const String navRecipes = 'Recepty';
   static const String navShopping = 'Nákup';
+  static const String navInventory = 'Sklad';
   static const String navSettings = 'Nastavení';
 
   // Common actions & labels
@@ -21,6 +22,7 @@ abstract final class AppStrings {
   static const String search = 'Hledat';
   static const String clear = 'Vymazat';
   static const String today = 'Dnes';
+  static const String tomorrow = 'Zítra';
   static const String errorGeneric = 'Došlo k neočekávané chybě.';
   static const String loading = 'Načítání…';
   static const String minutesShort = 'min';
@@ -141,15 +143,100 @@ abstract final class AppStrings {
       'Nakoupeno $checked z $total';
   static const String customShoppingSection = 'Vlastní položky';
   static const String plannedShoppingSection = 'Ze surovin v jídelníčku';
+  static const String deductInventory = 'Odečíst sklad';
+  static const String markPurchased = 'Nakoupeno';
+  static const String buyByDateWarning = 'Koupit nejpozději do';
+  static String buyByDateLabel(String date) => 'Koupit do $date';
+  static const String noOpenShopWarning = 'Žádný otevřený obchod v období!';
+  static const String inStockLabel = 'Skladem';
+  static const String neededLabel = 'Potřeba';
+  static const String toBuyLabel = 'Koupit';
 
-  // Settings & Family
+  // Inventory (Sklad)
+  static const String inventoryTitle = 'Sklad';
+  static const String newInventoryItem = 'Nová položka skladu';
+  static const String editInventoryItem = 'Upravit položku skladu';
+  static const String searchInventoryHint = 'Hledat v zásobách…';
+  static const String noInventoryTitle = 'Sklad je prázdný';
+  static const String noInventorySubtitle =
+      'Přidejte položky do skladu nebo je převodem z nákupního seznamu.';
+  static const String inventoryItemSaved = 'Položka byla uložena.';
+  static const String inventoryItemDeleted = 'Položka byla smazána.';
+  static const String itemNameLabel = 'Název položky';
+  static const String itemNameRequired = 'Zadejte název položky.';
+  static const String itemAmountLabel = 'Množství';
+
+  // Settings, Shop Schedule & Family
   static const String settingsTitle = 'Nastavení';
   static const String settingsSubtitle =
-      'Další nastavení aplikace budou doplněna v následujících krocích.';
+      'Nastavení zavíracích dnů obchodů a správa aplikace.';
   static const String familyEntryTitle = 'Rodina';
   static const String familyEntrySubtitle =
       'Sdílení jídelníčku a nákupního seznamu s rodinou';
   static const String familyTitle = 'Rodina';
   static const String familyPlaceholderMessage =
       'Rodinné sdílení bude přidáno po napojení na cloud.';
+  static const String shopScheduleTitle = 'Zavřené obchody';
+  static const String shopScheduleSubtitle =
+      'Nastavení dnů v týdnu a konkrétních dat, kdy jsou obchody zavřené';
+  static const String closedWeekdaysSection = 'Pravidelně zavřené dny v týdnu';
+  static const String specificClosedDatesSection = 'Konkrétní zavřené dny a svátky';
+  static const String addClosedDate = 'Přidat zavřený den';
+  static const String presetPublicHolidays = 'Státní svátky (předvolba)';
+  static const String presetPublicHolidaysSubtitle =
+      'Přidat české státní svátky jako upravitelnou předvolbu';
+  static const String shopClosed = 'Obchod zavřen';
+  static const String dateLabel = 'Datum';
+  static const String closedDateNameLabel = 'Název (volitelné)';
+  static const String closedDateNameHint = 'Např. Velikonoce, Vánoce, Inventura…';
+
+  // Meal Times & Timing
+  static const String mealTimesTitle = 'Časy jídel';
+  static const String mealTimesSubtitle =
+      'Nastavení koncových časů pro jednotlivá jídla';
+  static const String mealEndTimeLabel = 'Konec jídla';
+  static const String markTurnedOutWell = 'Povedlo se';
+  static String markTurnedOutWellDisabled(String time) =>
+      'Půjde označit po jídle (od $time)';
+
+  // Shopping Urgency & Groups
+  static const String inStockSection = 'Máš doma';
+  static const String shoppingLateWarning =
+      'Obchod zavřen - nestihneš nakoupit včas';
+  static const String groupLate = 'Nestihneš včas';
+  static const String groupTodayTomorrow = 'Dnes a zítra';
+  static const String groupThisWeek = 'Tento týden';
+  static const String groupThisMonth = 'Tento měsíc';
+  static const String groupLater = 'Později';
+  static const String legendTitle = 'Legenda urgence';
+  static const String pastPeriodEmpty = 'Toto období už uplynulo';
+
+  // Inventory Deduction Settings
+  static const String inventoryDeductionSetting = 'Odečítání skladu po jídle';
+  static const String deductionModeAsk = 'Vždy se zeptat';
+  static const String deductionModeAlways = 'Vždy odečíst';
+  static const String deductionModeNever = 'Nikdy neodečítat';
+  static const String deductIngredientsTitle = 'Odečíst suroviny ze skladu?';
+  static const String deductIngredientsAction = 'Odečíst';
+  static const String skipDeductionAction = 'Přeskočit';
+
+  // Export / Import
+  static const String exportRecipes = 'Exportovat recepty';
+  static const String importRecipes = 'Importovat recepty';
+  static const String exportSelectAll = 'Vybrat vše';
+  static const String exportDeselectAll = 'Zrušit výběr';
+  static String exportCount(int count) => 'Exportovat ($count)';
+  static const String exportSuccess = 'Recepty byly úspěšně exportovány.';
+  static const String importTitle = 'Import receptů';
+  static String importPreviewNew(int count) => 'Nové recepty: $count';
+  static String importPreviewDuplicates(int count) => 'Duplicitní recepty: $count';
+  static const String importPolicyLabel = 'Způsob zpracování duplicit:';
+  static const String importPolicySkip = 'Přeskočit duplicity';
+  static const String importPolicyCopy = 'Importovat jako kopie';
+  static const String importPolicyOverwrite = 'Přepsat stávající';
+  static const String importConfirm = 'Importovat';
+  static String importSuccess(int count) => 'Úspěšně importováno $count receptů.';
+  static const String importInvalidFormat = 'Neplatný formát souboru pro import receptů.';
+  static const String importUnsupportedVersion = 'Soubor pochází z novější verze aplikace.';
 }
+

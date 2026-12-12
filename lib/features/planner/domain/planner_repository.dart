@@ -16,4 +16,10 @@ abstract interface class PlannerRepository {
 
   /// Updates the lock state of a planned meal.
   Future<void> setMealLocked(String id, bool locked);
+
+  /// Updates the "turned out well" outcome state of a planned meal.
+  Future<void> setTurnedOutWell(String id, bool turnedOutWell, DateTime? markedAt);
+
+  /// Updates the timestamp when ingredients were deducted for a planned meal.
+  Future<void> setIngredientsDeductedAt(String id, DateTime deductedAt);
 }
