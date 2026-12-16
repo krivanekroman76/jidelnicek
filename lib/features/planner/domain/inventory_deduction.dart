@@ -16,16 +16,22 @@ class DeductionResult {
   final List<String> skippedIngredients;
 }
 
-/// Computes inventory deductions for a list of recipe [ingredients] against [currentInventory].
+/// Computes inventory deductions for a list of recipe [ingredients] against [currentInventory],
+/// skipping any ingredients present in [stapleNormalizedNames].
 DeductionResult computeInventoryDeduction({
   required List<InventoryItem> currentInventory,
   required List<Ingredient> ingredients,
+  Set<String> stapleNormalizedNames = const {},
 }) {
   final inventoryMap = currentInventory.map((item) => item.copyWith()).toList();
   final skipped = <String>[];
 
   for (final ing in ingredients) {
     final normName = UnitConverter.normalizeName(ing.name);
+    if (stapleNormalizedNames.contains(normName)) {
+      continue; // Staples are never deducted by amount
+    }
+
     InventoryItem? matched;
 
     for (final inv in inventoryMap) {
@@ -45,7 +51,6 @@ DeductionResult computeInventoryDeduction({
         );
         final newAmount = (matched.amount - convertedAmount).clamp(0.0, double.infinity);
 
-        // Update item in inventoryMap
         final index = inventoryMap.indexWhere((i) => i.id == matched!.id);
         if (index != -1) {
           inventoryMap[index] = inventoryMap[index].copyWith(

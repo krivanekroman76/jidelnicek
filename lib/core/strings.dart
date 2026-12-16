@@ -96,6 +96,7 @@ abstract final class AppStrings {
   static const String ingredientNoteLabel = 'Poznámka (volitelné)';
   static const String stepsSection = 'Postup';
   static const String addStep = 'Přidat krok';
+  static const String recipeStepTextLabel = 'Popis kroku';
   static String stepNumberLabel(int index) => 'Krok $index';
   static const String stepTextRequired = 'Zadejte popis kroku.';
   static const String stepTimerLabel = 'Časovač (min)';
@@ -246,7 +247,27 @@ abstract final class AppStrings {
   static const String regenerateSelected = 'Přegenerovat vybrané';
   static const String rerollAction = 'Přegenerovat';
 
-  // Shopping Purchase Editing
+  // Dish Roles & Prep Types
+  static const String roleStarter = 'Předkrm';
+  static const String roleSoup = 'Polévka';
+  static const String roleMain = 'Hlavní chod';
+  static const String roleDessert = 'Dezert';
+  static const String prepTypeCook = 'Vaření';
+  static const String prepTypeBake = 'Pečení';
+
+  // Staples & Shopping
+  static const String stapleInStock = 'Máme';
+  static const String stapleRunningLow = 'Dochází';
+  static const String stapleOut = 'Došlo';
+  static const String inventoryTabCounted = 'Zásoby';
+  static const String inventoryTabStaples = 'Základní zásoby';
+  static const String addStapleTitle = 'Přidat základní zásobu';
+  static const String suggestStaplesAction = 'Navrhnout z receptů';
+  static const String suggestStaplesTitle = 'Návrh základních zásob z receptů';
+  static const String convertToStapleAction = 'Převést na základní zásobu';
+  static const String groupStaples = 'Základní zásoby';
+  static const String groupManual = 'Ručně přidané';
+  static const String addManualItem = 'Přidat ruční položku';
   static const String editPurchasedAmount = 'Upravit množství';
   static const String purchasedAmountLabel = 'Nakupované množství';
   static const String confirmPurchaseTitle = 'Potvrdit nakoupené položky';

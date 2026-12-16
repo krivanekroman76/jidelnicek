@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../planner/domain/meal_slot.dart';
+import '../../recipes/domain/dish_role.dart';
 import '../domain/generator_settings.dart';
 import '../domain/generator_settings_repository.dart';
 
@@ -11,11 +14,14 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
 
   final AppDatabase _db;
 
+  static const String _bakingWeekdaysKey = 'generator_baking_weekdays';
+
   @override
   Stream<GeneratorSettings> watchSettings() {
     final settingsStream = _db.select(_db.generatorSettingsTables).watch();
     final profilesStream = _db.select(_db.generatorDayProfilesTables).watch();
     final templatesStream = _db.select(_db.generatorTemplatesTables).watch();
+    final appSettingsStream = _db.select(_db.appSettings).watch();
 
     return Stream.multi((controller) {
       void emitSettings() async {
@@ -30,6 +36,7 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
       final sub1 = settingsStream.listen((_) => emitSettings());
       final sub2 = profilesStream.listen((_) => emitSettings());
       final sub3 = templatesStream.listen((_) => emitSettings());
+      final sub4 = appSettingsStream.listen((_) => emitSettings());
 
       emitSettings();
 
@@ -37,6 +44,7 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
         sub1.cancel();
         sub2.cancel();
         sub3.cancel();
+        sub4.cancel();
       };
     });
   }
@@ -49,15 +57,35 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
 
     final windowDays = settingRow?.repetitionWindowDays ?? 14;
 
+    final bakingRow = await (_db.select(_db.appSettings)
+          ..where((t) => t.key.equals(_bakingWeekdaysKey)))
+        .getSingleOrNull();
+    final bakingWeekdays = bakingRow != null
+        ? (jsonDecode(bakingRow.value) as List<dynamic>)
+            .map((e) => e as int)
+            .toSet()
+        : const {6, 7};
+
     final profileRows = await _db.select(_db.generatorDayProfilesTables).get();
     final templateRows = await _db.select(_db.generatorTemplatesTables).get();
 
     final dayProfiles = <int, DayProfile>{};
 
     for (final row in profileRows) {
+      final lunchRoles =
+          (jsonDecode(row.lunchRolesJson) as List<dynamic>? ?? const ['main'])
+              .map((e) => DishRole.fromJson(e.toString()))
+              .toSet();
+      final dinnerRoles =
+          (jsonDecode(row.dinnerRolesJson) as List<dynamic>? ?? const ['main'])
+              .map((e) => DishRole.fromJson(e.toString()))
+              .toSet();
+
       dayProfiles[row.weekday] = DayProfile(
         weekday: row.weekday,
         mode: DayMode.fromJson(row.mode),
+        lunchRoles: lunchRoles.isNotEmpty ? lunchRoles : {DishRole.main},
+        dinnerRoles: dinnerRoles.isNotEmpty ? dinnerRoles : {DishRole.main},
         templatePools: {},
       );
     }
@@ -78,6 +106,7 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
     return GeneratorSettings(
       repetitionWindowDays: windowDays,
       dayProfiles: dayProfiles,
+      bakingWeekdays: bakingWeekdays,
     );
   }
 
@@ -91,6 +120,15 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
         );
   }
 
+  Future<void> setBakingWeekdays(Set<int> weekdays) async {
+    await _db.into(_db.appSettings).insertOnConflictUpdate(
+          AppSettingsCompanion(
+            key: Value(_bakingWeekdaysKey),
+            value: Value(jsonEncode(weekdays.toList())),
+          ),
+        );
+  }
+
   @override
   Future<void> saveDayProfile(DayProfile profile) async {
     await _db.transaction(() async {
@@ -98,6 +136,12 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
             GeneratorDayProfilesTablesCompanion(
               weekday: Value(profile.weekday),
               mode: Value(profile.mode.toJson()),
+              lunchRolesJson: Value(
+                jsonEncode(profile.lunchRoles.map((r) => r.toJson()).toList()),
+              ),
+              dinnerRolesJson: Value(
+                jsonEncode(profile.dinnerRoles.map((r) => r.toJson()).toList()),
+              ),
             ),
           );
 

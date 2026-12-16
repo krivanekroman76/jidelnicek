@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/constants.dart';
 import '../../planner/domain/meal_slot.dart';
+import 'dish_role.dart';
 import 'ingredient.dart';
 import 'recipe_step.dart';
 
@@ -24,6 +25,11 @@ class Recipe {
     this.source,
     this.cooked = false,
     required this.createdAt,
+    this.role = DishRole.main,
+    this.standalone = true,
+    this.prepType = PrepType.cook,
+    this.shelfLifeDays,
+    this.mealsPerBatch = 1,
   });
 
   final String id;
@@ -41,6 +47,11 @@ class Recipe {
   final String? source;
   final bool cooked;
   final DateTime createdAt;
+  final DishRole role;
+  final bool standalone;
+  final PrepType prepType;
+  final int? shelfLifeDays;
+  final int mealsPerBatch;
 
   int get totalMinutes => prepMinutes + cookMinutes;
 
@@ -62,6 +73,12 @@ class Recipe {
     bool clearSource = false,
     bool? cooked,
     DateTime? createdAt,
+    DishRole? role,
+    bool? standalone,
+    PrepType? prepType,
+    int? shelfLifeDays,
+    bool clearShelfLifeDays = false,
+    int? mealsPerBatch,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -79,11 +96,17 @@ class Recipe {
       source: clearSource ? null : (source ?? this.source),
       cooked: cooked ?? this.cooked,
       createdAt: createdAt ?? this.createdAt,
+      role: role ?? this.role,
+      standalone: standalone ?? this.standalone,
+      prepType: prepType ?? this.prepType,
+      shelfLifeDays: clearShelfLifeDays ? null : (shelfLifeDays ?? this.shelfLifeDays),
+      mealsPerBatch: mealsPerBatch ?? this.mealsPerBatch,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      'formatVersion': 2,
       'id': id,
       'schemaVersion': schemaVersion,
       'title': title,
@@ -99,6 +122,11 @@ class Recipe {
       'source': source,
       'cooked': cooked,
       'createdAt': createdAt.toIso8601String(),
+      'role': role.toJson(),
+      'standalone': standalone,
+      'prepType': prepType.toJson(),
+      'shelfLifeDays': shelfLifeDays,
+      'mealsPerBatch': mealsPerBatch,
     };
   }
 
@@ -134,6 +162,11 @@ class Recipe {
       createdAt: json['createdAt'] != null
           ? DateTime.parse(json['createdAt'] as String)
           : DateTime.now(),
+      role: DishRole.fromJson(json['role'] as String?),
+      standalone: json['standalone'] as bool? ?? true,
+      prepType: PrepType.fromJson(json['prepType'] as String?),
+      shelfLifeDays: (json['shelfLifeDays'] as num?)?.toInt(),
+      mealsPerBatch: (json['mealsPerBatch'] as num?)?.toInt() ?? 1,
     );
   }
 
@@ -155,7 +188,12 @@ class Recipe {
         other.photoPath == photoPath &&
         other.source == source &&
         other.cooked == cooked &&
-        other.createdAt == createdAt;
+        other.createdAt == createdAt &&
+        other.role == role &&
+        other.standalone == standalone &&
+        other.prepType == prepType &&
+        other.shelfLifeDays == shelfLifeDays &&
+        other.mealsPerBatch == mealsPerBatch;
   }
 
   @override
@@ -175,5 +213,10 @@ class Recipe {
         source,
         cooked,
         createdAt,
+        role,
+        standalone,
+        prepType,
+        shelfLifeDays,
+        mealsPerBatch,
       );
 }

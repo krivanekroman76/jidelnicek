@@ -8,6 +8,7 @@ import '../../planner/domain/meal_slot.dart';
 import '../../planner/domain/meal_timing.dart';
 import '../../planner/domain/planned_meal.dart';
 import '../../planner/domain/planner_day_info.dart';
+import '../../recipes/domain/dish_role.dart';
 import '../../recipes/domain/recipe.dart';
 import '../../settings/domain/shop_schedule.dart';
 import 'generator_settings.dart';
@@ -21,12 +22,13 @@ enum GenerationReason {
   none,
 }
 
-/// A single generated meal proposal for a date and slot.
+/// A single generated meal proposal for a date, slot, and dish role.
 @immutable
 class Proposal {
   const Proposal({
     required this.date,
     required this.slot,
+    required this.role,
     this.recipeId,
     required this.reason,
     this.note,
@@ -34,6 +36,7 @@ class Proposal {
 
   final DateTime date;
   final MealSlot slot;
+  final DishRole role;
   final String? recipeId;
   final GenerationReason reason;
   final String? note;
@@ -54,6 +57,7 @@ class GenerationRequest {
     required this.now,
     required this.mealTimes,
     required this.random,
+    this.staplesNormalizedNames = const {},
     this.rejectedByCell = const {},
     this.restrictToCells,
   });
@@ -70,8 +74,9 @@ class GenerationRequest {
   final DateTime now;
   final Map<MealSlot, TimeOfDay> mealTimes;
   final Random random;
-  final Map<(DateTime, MealSlot), Set<String>> rejectedByCell;
-  final Set<(DateTime, MealSlot)>? restrictToCells;
+  final Set<String> staplesNormalizedNames;
+  final Map<(DateTime, MealSlot, DishRole), Set<String>> rejectedByCell;
+  final Set<(DateTime, MealSlot, DishRole)>? restrictToCells;
 }
 
 /// Result of meal plan generation containing proposals and warnings.
@@ -88,28 +93,60 @@ class GenerationResult {
 /// Scoring constants for recipe weighting in normal generation mode.
 class GeneratorScoringWeights {
   static const double baseWeight = 10.0;
-  static const double recencyPenaltyFactor = 2.0; // Higher penalty for recently used
-  static const double inventoryBonus = 15.0; // Bonus if fully covered by inventory
-  static const double closedShopInventoryBonus = 10.0; // Extra bonus if shop is closed on that day
+  static const double recencyPenaltyFactor = 2.0;
+  static const double inventoryBonus = 15.0;
+  static const double closedShopInventoryBonus = 10.0;
 }
 
-/// Pure function computing score for a [recipe] at [cellDate] and [slot].
+/// Pairing penalty constants between soup and main course.
+class PairingPenaltyConstants {
+  static const double tagOverlapPenalty = 3.0;
+  static const double ingredientOverlapPenalty = 2.0;
+}
+
+/// Computes pairing penalty between a soup and main course recipe.
+double computePairingPenalty({
+  required Recipe soup,
+  required Recipe main,
+  Set<String> stapleNormalizedNames = const {},
+}) {
+  double penalty = 0.0;
+  final sharedTags = soup.tags.toSet().intersection(main.tags.toSet());
+  penalty += sharedTags.length * PairingPenaltyConstants.tagOverlapPenalty;
+
+  final soupIngs = soup.ingredients
+      .map((i) => UnitConverter.normalizeName(i.name))
+      .where((n) => !stapleNormalizedNames.contains(n))
+      .toSet();
+  final mainIngs = main.ingredients
+      .map((i) => UnitConverter.normalizeName(i.name))
+      .where((n) => !stapleNormalizedNames.contains(n))
+      .toSet();
+  final sharedIngs = soupIngs.intersection(mainIngs);
+  penalty += sharedIngs.length * PairingPenaltyConstants.ingredientOverlapPenalty;
+
+  return penalty;
+}
+
+/// Pure function computing score for a [recipe] at [cellDate], [slot], and [role].
 double computeRecipeScore({
   required Recipe recipe,
   required DateTime cellDate,
   required MealSlot slot,
+  required DishRole role,
   required List<PlannedMeal> contextMeals,
   required List<Proposal> currentRunProposals,
   required List<InventoryItem> inventory,
   required ShopSchedule shopSchedule,
   required int repetitionWindowDays,
+  Recipe? pairedSoupRecipe,
+  Set<String> stapleNormalizedNames = const {},
 }) {
   final targetDate = AppDateUtils.dateOnly(cellDate);
 
-  // Check last usage within repetitionWindowDays for this slot
   DateTime? lastUsedDate;
   for (final meal in contextMeals) {
-    if (meal.slot == slot && meal.recipeId == recipe.id) {
+    if (meal.slot == slot && meal.role == role && meal.recipeId == recipe.id) {
       final d = AppDateUtils.dateOnly(meal.date);
       final diff = targetDate.difference(d).inDays.abs();
       if (diff <= repetitionWindowDays) {
@@ -121,7 +158,7 @@ double computeRecipeScore({
   }
 
   for (final prop in currentRunProposals) {
-    if (prop.slot == slot && prop.recipeId == recipe.id) {
+    if (prop.slot == slot && prop.role == role && prop.recipeId == recipe.id) {
       final d = AppDateUtils.dateOnly(prop.date);
       final diff = targetDate.difference(d).inDays.abs();
       if (diff <= repetitionWindowDays) {
@@ -141,7 +178,6 @@ double computeRecipeScore({
     }
   }
 
-  // Check if fully covered by inventory
   var fullyCovered = true;
   for (final ing in recipe.ingredients) {
     final normName = UnitConverter.normalizeName(ing.name);
@@ -171,7 +207,6 @@ double computeRecipeScore({
   if (fullyCovered) {
     score += GeneratorScoringWeights.inventoryBonus;
 
-    // Check if shop is closed on cellDate
     final dayInfo = computePlannerDayInfo(
       date: targetDate,
       now: targetDate,
@@ -182,6 +217,16 @@ double computeRecipeScore({
     }
   }
 
+  // Apply pairing penalty if paired with soup
+  if (role == DishRole.main && pairedSoupRecipe != null) {
+    final penalty = computePairingPenalty(
+      soup: pairedSoupRecipe,
+      main: recipe,
+      stapleNormalizedNames: stapleNormalizedNames,
+    );
+    score -= penalty;
+  }
+
   return max(1.0, score);
 }
 
@@ -190,12 +235,13 @@ GenerationResult generateMealPlan(GenerationRequest request) {
   final proposals = <Proposal>[];
   final warnings = <String>[];
 
-  final existingByCell = <(DateTime, MealSlot), PlannedMeal>{
+  final existingByCellRole = <(DateTime, MealSlot, DishRole), PlannedMeal>{
     for (final m in request.existingMeals)
-      (AppDateUtils.dateOnly(m.date), m.slot): m,
+      (AppDateUtils.dateOnly(m.date), m.slot, m.role): m,
   };
 
   final allProposalsSoFar = <Proposal>[];
+  final recipeById = {for (final r in request.recipes) r.id: r};
 
   for (var i = 0; i < request.dayCount; i++) {
     final currentDate = AppDateUtils.dateOnly(request.startDate.add(Duration(days: i)));
@@ -205,130 +251,168 @@ GenerationResult generateMealPlan(GenerationRequest request) {
     for (final slot in MealSlot.values) {
       if (!request.slotsToGenerate.contains(slot)) continue;
 
-      final cellKey = (currentDate, slot);
-
-      // Check restrictToCells if provided
-      if (request.restrictToCells != null && !request.restrictToCells!.contains(cellKey)) {
-        // Keep existing proposal or existing meal if any
-        continue;
+      // Determine required roles for this slot
+      Set<DishRole> rolesForSlot;
+      if (slot == MealSlot.lunch) {
+        rolesForSlot = profile.lunchRoles;
+      } else if (slot == MealSlot.dinner) {
+        rolesForSlot = profile.dinnerRoles;
+      } else {
+        rolesForSlot = {DishRole.main};
       }
 
-      // Never generate for past cells
-      if (isMealPast(date: currentDate, slot: slot, now: request.now, mealTimes: request.mealTimes)) {
-        continue;
+      // Ensure main or soup is present
+      if (!rolesForSlot.contains(DishRole.main) && !rolesForSlot.contains(DishRole.soup)) {
+        rolesForSlot = {...rolesForSlot, DishRole.main};
       }
 
-      final existingMeal = existingByCell[cellKey];
-      if (existingMeal != null && existingMeal.locked) {
-        continue; // Never touch locked meals
-      }
-      if (existingMeal != null && !request.overwriteUnlocked) {
-        continue; // Skip unlocked existing meals if not overwriting
-      }
+      // Order roles: starter, soup, main, dessert
+      final orderedRoles = DishRole.values.where((r) => rolesForSlot.contains(r)).toList();
 
-      // Candidates must have this slot in their courses (and courses non-empty)
-      final validCandidates = request.recipes.where((r) {
-        if (r.courses.isEmpty || !r.courses.contains(slot)) return false;
-        final rejected = request.rejectedByCell[cellKey];
-        if (rejected != null && rejected.contains(r.id)) return false;
-        return true;
-      }).toList();
+      Recipe? proposedSoupRecipe;
 
-      if (validCandidates.isEmpty) {
-        proposals.add(
-          Proposal(
-            date: currentDate,
-            slot: slot,
-            recipeId: null,
-            reason: GenerationReason.none,
-            note: 'Žádné vhodné recepty pro tento chod.',
-          ),
-        );
-        warnings.add('Pro den ${AppDateUtils.toStorageDate(currentDate)}, slot ${slot.name} nebyly nalezeny žádné recepty.');
-        continue;
-      }
+      for (final role in orderedRoles) {
+        final cellKey = (currentDate, slot, role);
 
-      String? chosenRecipeId;
-      GenerationReason reason = GenerationReason.normal;
+        if (request.restrictToCells != null && !request.restrictToCells!.contains(cellKey)) {
+          continue;
+        }
 
-      if (profile.mode == DayMode.conservative) {
-        final poolIds = profile.templatePools[slot] ?? const [];
-        if (poolIds.isNotEmpty) {
-          // Filter pool recipes that are valid candidates and not rejected
-          final poolCandidates = validCandidates
-              .where((r) => poolIds.contains(r.id))
-              .toList();
+        if (isMealPast(date: currentDate, slot: slot, now: request.now, mealTimes: request.mealTimes)) {
+          continue;
+        }
 
-          if (poolCandidates.isNotEmpty) {
-            // Pick least recently used within repetition window
-            poolCandidates.sort((a, b) {
-              final lastA = _getLastUsageDaysAgo(a.id, slot, currentDate, request.existingMeals, allProposalsSoFar);
-              final lastB = _getLastUsageDaysAgo(b.id, slot, currentDate, request.existingMeals, allProposalsSoFar);
-              return lastB.compareTo(lastA); // Descending order (higher days ago = less recently used)
-            });
-            chosenRecipeId = poolCandidates.first.id;
-            reason = GenerationReason.template;
+        final existingMeal = existingByCellRole[cellKey];
+        if (existingMeal != null && existingMeal.locked) {
+          if (existingMeal.recipeId != null) {
+            final rec = recipeById[existingMeal.recipeId!];
+            if (rec != null && role == DishRole.soup) {
+              proposedSoupRecipe = rec;
+            }
           }
+          continue;
         }
-      } else if (profile.mode == DayMode.experimental && (slot == MealSlot.lunch || slot == MealSlot.dinner)) {
-        final untried = validCandidates.where((r) => !r.cooked).toList();
-        if (untried.isNotEmpty) {
-          final chosen = untried[request.random.nextInt(untried.length)];
-          chosenRecipeId = chosen.id;
-          reason = GenerationReason.experiment;
-        } else {
-          warnings.add('Experimentální režim: Žádné vyzkoušené/nevyzkoušené recepty pro ${slot.name} dne ${AppDateUtils.toStorageDate(currentDate)}, fallback na normální režim.');
+        if (existingMeal != null && !request.overwriteUnlocked) {
+          if (existingMeal.recipeId != null) {
+            final rec = recipeById[existingMeal.recipeId!];
+            if (rec != null && role == DishRole.soup) {
+              proposedSoupRecipe = rec;
+            }
+          }
+          continue;
         }
-      }
 
-      if (chosenRecipeId == null) {
-        // Normal generation mode (or fallback)
-        final scored = validCandidates.map((r) {
-          final score = computeRecipeScore(
-            recipe: r,
-            cellDate: currentDate,
-            slot: slot,
-            contextMeals: request.existingMeals,
-            currentRunProposals: allProposalsSoFar,
-            inventory: request.inventory,
-            shopSchedule: request.shopSchedule,
-            repetitionWindowDays: request.settings.repetitionWindowDays,
-          );
-          return (recipe: r, score: score);
+        // Candidates can fill this role if recipe.role == role, or (role == main and recipe.standalone)
+        final validCandidates = request.recipes.where((r) {
+          if (r.courses.isEmpty || !r.courses.contains(slot)) return false;
+          final canFill = (r.role == role) || (role == DishRole.main && r.standalone);
+          if (!canFill) return false;
+
+          final rejected = request.rejectedByCell[cellKey];
+          if (rejected != null && rejected.contains(r.id)) return false;
+          return true;
         }).toList();
 
-        // Weighted random selection
-        final totalScore = scored.fold(0.0, (sum, item) => sum + item.score);
-        var randVal = request.random.nextDouble() * totalScore;
-        Recipe? selected;
-        for (final item in scored) {
-          randVal -= item.score;
-          if (randVal <= 0) {
-            selected = item.recipe;
-            break;
+        if (validCandidates.isEmpty) {
+          proposals.add(
+            Proposal(
+              date: currentDate,
+              slot: slot,
+              role: role,
+              recipeId: null,
+              reason: GenerationReason.none,
+              note: 'Žádné vhodné recepty pro roli ${role.name}.',
+            ),
+          );
+          warnings.add('Pro den ${AppDateUtils.toStorageDate(currentDate)}, slot ${slot.name}, role ${role.name} nebyly nalezeny žádné recepty.');
+          continue;
+        }
+
+        String? chosenRecipeId;
+        GenerationReason reason = GenerationReason.normal;
+
+        if (profile.mode == DayMode.conservative && role == DishRole.main) {
+          final poolIds = profile.templatePools[slot] ?? const [];
+          if (poolIds.isNotEmpty) {
+            final poolCandidates = validCandidates
+                .where((r) => poolIds.contains(r.id))
+                .toList();
+
+            if (poolCandidates.isNotEmpty) {
+              poolCandidates.sort((a, b) {
+                final lastA = _getLastUsageDaysAgo(a.id, slot, role, currentDate, request.existingMeals, allProposalsSoFar);
+                final lastB = _getLastUsageDaysAgo(b.id, slot, role, currentDate, request.existingMeals, allProposalsSoFar);
+                return lastB.compareTo(lastA);
+              });
+              chosenRecipeId = poolCandidates.first.id;
+              reason = GenerationReason.template;
+            }
+          }
+        } else if (profile.mode == DayMode.experimental &&
+            (slot == MealSlot.lunch || slot == MealSlot.dinner) &&
+            role == DishRole.main) {
+          final untried = validCandidates.where((r) => !r.cooked).toList();
+          if (untried.isNotEmpty) {
+            final chosen = untried[request.random.nextInt(untried.length)];
+            chosenRecipeId = chosen.id;
+            reason = GenerationReason.experiment;
           }
         }
-        selected ??= scored.first.recipe;
 
-        chosenRecipeId = selected.id;
-        reason = GenerationReason.normal;
+        if (chosenRecipeId == null) {
+          final scored = validCandidates.map((r) {
+            final score = computeRecipeScore(
+              recipe: r,
+              cellDate: currentDate,
+              slot: slot,
+              role: role,
+              contextMeals: request.existingMeals,
+              currentRunProposals: allProposalsSoFar,
+              inventory: request.inventory,
+              shopSchedule: request.shopSchedule,
+              repetitionWindowDays: request.settings.repetitionWindowDays,
+              pairedSoupRecipe: role == DishRole.main ? proposedSoupRecipe : null,
+              stapleNormalizedNames: request.staplesNormalizedNames,
+            );
+            return (recipe: r, score: score);
+          }).toList();
+
+          final totalScore = scored.fold(0.0, (sum, item) => sum + item.score);
+          var randVal = request.random.nextDouble() * totalScore;
+          Recipe? selected;
+          for (final item in scored) {
+            randVal -= item.score;
+            if (randVal <= 0) {
+              selected = item.recipe;
+              break;
+            }
+          }
+          selected ??= scored.first.recipe;
+
+          chosenRecipeId = selected.id;
+          reason = GenerationReason.normal;
+        }
+
+        final chosenRecipe = recipeById[chosenRecipeId];
+        if (chosenRecipe != null && role == DishRole.soup) {
+          proposedSoupRecipe = chosenRecipe;
+        }
+
+        if (chosenRecipe != null && _isFullyCovered(chosenRecipe, request.inventory)) {
+          reason = GenerationReason.fromInventory;
+        }
+
+        final proposal = Proposal(
+          date: currentDate,
+          slot: slot,
+          role: role,
+          recipeId: chosenRecipeId,
+          reason: reason,
+        );
+
+        proposals.add(proposal);
+        allProposalsSoFar.add(proposal);
       }
-
-      // Check if fully covered by inventory for inventory reason override
-      final chosenRecipe = request.recipes.firstWhere((r) => r.id == chosenRecipeId);
-      if (_isFullyCovered(chosenRecipe, request.inventory)) {
-        reason = GenerationReason.fromInventory;
-      }
-
-      final proposal = Proposal(
-        date: currentDate,
-        slot: slot,
-        recipeId: chosenRecipeId,
-        reason: reason,
-      );
-
-      proposals.add(proposal);
-      allProposalsSoFar.add(proposal);
     }
   }
 
@@ -338,6 +422,7 @@ GenerationResult generateMealPlan(GenerationRequest request) {
 int _getLastUsageDaysAgo(
   String recipeId,
   MealSlot slot,
+  DishRole role,
   DateTime currentDate,
   List<PlannedMeal> existingMeals,
   List<Proposal> currentRunProposals,
@@ -346,7 +431,7 @@ int _getLastUsageDaysAgo(
   int? minDays;
 
   for (final m in existingMeals) {
-    if (m.slot == slot && m.recipeId == recipeId) {
+    if (m.slot == slot && m.role == role && m.recipeId == recipeId) {
       final d = AppDateUtils.dateOnly(m.date);
       final diff = targetDate.difference(d).inDays.abs();
       if (minDays == null || diff < minDays) {
@@ -356,7 +441,7 @@ int _getLastUsageDaysAgo(
   }
 
   for (final p in currentRunProposals) {
-    if (p.slot == slot && p.recipeId == recipeId) {
+    if (p.slot == slot && p.role == role && p.recipeId == recipeId) {
       final d = AppDateUtils.dateOnly(p.date);
       final diff = targetDate.difference(d).inDays.abs();
       if (minDays == null || diff < minDays) {

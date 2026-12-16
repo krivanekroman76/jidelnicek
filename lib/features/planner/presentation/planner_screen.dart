@@ -15,12 +15,14 @@ import '../../generator/presentation/generator_dialog.dart';
 import '../../generator/presentation/generator_preview_screen.dart';
 import '../../inventory/data/inventory_providers.dart';
 import '../../recipes/data/recipe_providers.dart';
+import '../../recipes/domain/dish_role.dart';
 import '../../recipes/domain/recipe.dart';
 import '../../settings/data/meal_schedule_providers.dart';
 import '../../settings/data/settings_providers.dart';
 import '../../settings/data/shop_schedule_providers.dart';
 import '../../settings/domain/settings_repository.dart';
 import '../../settings/domain/shop_schedule.dart';
+import '../../shopping/data/staple_providers.dart';
 import '../data/planner_providers.dart';
 import '../domain/inventory_deduction.dart';
 import '../domain/meal_slot.dart';
@@ -28,7 +30,7 @@ import '../domain/meal_timing.dart';
 import '../domain/planned_meal.dart';
 import '../domain/planner_day_info.dart';
 
-/// Weekly meal planner screen displaying Monday through Sunday with 5 slots per day.
+/// Weekly meal planner screen displaying Monday through Sunday with 5 slots per day and multi-role dishes.
 class PlannerScreen extends ConsumerWidget {
   const PlannerScreen({super.key});
 
@@ -66,7 +68,7 @@ class PlannerScreen extends ConsumerWidget {
       recipes: recipes,
       inventory: inventory,
       shopSchedule: schedule,
-      settings: settings,
+      settings: dialogResult.settings,
       now: now,
       mealTimes: mealTimes,
       random: Random(),
@@ -75,16 +77,15 @@ class PlannerScreen extends ConsumerWidget {
     final result = generateMealPlan(req);
 
     if (!context.mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => GeneratorPreviewScreen(
-          initialResult: result,
-          requestParams: dialogResult,
-          existingMeals: existingMeals,
-          recipes: recipes,
-        ),
-      ),
-    );
+    ref.read(generatorPreviewStateProvider.notifier).set(
+          GeneratorPreviewState(
+            result: result,
+            requestParams: dialogResult,
+            existingMeals: existingMeals,
+            recipes: recipes,
+          ),
+        );
+    context.push('/planner/preview');
   }
 
   @override
@@ -138,10 +139,11 @@ class PlannerScreen extends ConsumerWidget {
                 final recipeById = <String, Recipe>{
                   for (final recipe in recipes) recipe.id: recipe,
                 };
-                final mealByDayAndSlot = <(DateTime, MealSlot), PlannedMeal>{
-                  for (final meal in meals)
-                    (AppDateUtils.dateOnly(meal.date), meal.slot): meal,
-                };
+                final mealsByDayAndSlot = <DateTime, Map<MealSlot, List<PlannedMeal>>>{};
+                for (final meal in meals) {
+                  final d = AppDateUtils.dateOnly(meal.date);
+                  mealsByDayAndSlot.putIfAbsent(d, () => {}).putIfAbsent(meal.slot, () => []).add(meal);
+                }
 
                 return LayoutBuilder(
                   builder: (context, constraints) {
@@ -168,8 +170,8 @@ class PlannerScreen extends ConsumerWidget {
                                 day: day,
                                 recipes: recipes,
                                 recipeById: recipeById,
-                                mealForSlot: (slot) =>
-                                    mealByDayAndSlot[(day, slot)],
+                                mealsForSlot: (slot) =>
+                                    mealsByDayAndSlot[day]?[slot] ?? const [],
                               ),
                             ),
                         ],
@@ -235,18 +237,19 @@ class _DayCard extends ConsumerWidget {
     required this.day,
     required this.recipes,
     required this.recipeById,
-    required this.mealForSlot,
+    required this.mealsForSlot,
   });
 
   final DateTime day;
   final List<Recipe> recipes;
   final Map<String, Recipe> recipeById;
-  final PlannedMeal? Function(MealSlot slot) mealForSlot;
+  final List<PlannedMeal> Function(MealSlot slot) mealsForSlot;
 
   Future<void> _openPicker(
     BuildContext context,
     WidgetRef ref,
     MealSlot slot,
+    DishRole role,
     PlannedMeal? existing,
   ) async {
     if (existing != null && existing.locked) {
@@ -261,6 +264,7 @@ class _DayCard extends ConsumerWidget {
       builder: (dialogContext) => _MealPickerDialog(
         day: day,
         slot: slot,
+        role: role,
         recipes: recipes,
         existing: existing,
       ),
@@ -280,6 +284,7 @@ class _DayCard extends ConsumerWidget {
         id: existing?.id ?? IdGenerator.nextId(),
         date: day,
         slot: slot,
+        role: role,
         recipeId: result.recipeId,
         customTitle: result.customTitle?.trim(),
         locked: existing?.locked ?? false,
@@ -401,21 +406,25 @@ class _DayCard extends ConsumerWidget {
             const SizedBox(height: 8),
             for (var i = 0; i < MealSlot.values.length; i++) ...[
               if (i > 0) const Divider(height: 1),
-              _MealSlotRow(
+              _MealSlotGroup(
                 slot: MealSlot.values[i],
                 day: day,
-                meal: mealForSlot(MealSlot.values[i]),
+                meals: mealsForSlot(MealSlot.values[i]),
                 recipeById: recipeById,
-                onPick: () => _openPicker(
+                onPickRole: (role, existing) => _openPicker(
                   context,
                   ref,
                   MealSlot.values[i],
-                  mealForSlot(MealSlot.values[i]),
+                  role,
+                  existing,
                 ),
                 onToggleLock: (meal) {
                   ref
                       .read(plannerRepositoryProvider)
                       .setMealLocked(meal.id, !meal.locked);
+                },
+                onDeleteMeal: (meal) {
+                  ref.read(plannerRepositoryProvider).deleteMeal(meal.id);
                 },
                 onOpenRecipe: (recipeId) => context.push('/recipes/$recipeId'),
               ),
@@ -427,23 +436,116 @@ class _DayCard extends ConsumerWidget {
   }
 }
 
-class _MealSlotRow extends ConsumerWidget {
-  const _MealSlotRow({
+class _MealSlotGroup extends ConsumerWidget {
+  const _MealSlotGroup({
     required this.slot,
     required this.day,
-    required this.meal,
+    required this.meals,
     required this.recipeById,
-    required this.onPick,
+    required this.onPickRole,
     required this.onToggleLock,
+    required this.onDeleteMeal,
     required this.onOpenRecipe,
   });
 
   final MealSlot slot;
   final DateTime day;
-  final PlannedMeal? meal;
+  final List<PlannedMeal> meals;
+  final Map<String, Recipe> recipeById;
+  final void Function(DishRole role, PlannedMeal? existing) onPickRole;
+  final ValueChanged<PlannedMeal> onToggleLock;
+  final ValueChanged<PlannedMeal> onDeleteMeal;
+  final ValueChanged<String> onOpenRecipe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final sortedMeals = List<PlannedMeal>.from(meals)
+      ..sort((a, b) => a.role.index.compareTo(b.role.index));
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 96,
+                child: Text(
+                  slot.label,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Přidat chod',
+                icon: const Icon(Icons.add, size: 16),
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  final existingRoles = {for (final m in sortedMeals) m.role};
+                  DishRole targetRole = DishRole.main;
+                  for (final r in DishRole.values) {
+                    if (!existingRoles.contains(r)) {
+                      targetRole = r;
+                      break;
+                    }
+                  }
+                  onPickRole(targetRole, null);
+                },
+              ),
+            ],
+          ),
+          if (sortedMeals.isEmpty)
+            InkWell(
+              onTap: () => onPickRole(DishRole.main, null),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  AppStrings.addMealHint,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.outline,
+                  ),
+                ),
+              ),
+            )
+          else
+            for (final meal in sortedMeals)
+              _MealSlotRowItem(
+                slot: slot,
+                meal: meal,
+                recipeById: recipeById,
+                onPick: () => onPickRole(meal.role, meal),
+                onToggleLock: () => onToggleLock(meal),
+                onDelete: () => onDeleteMeal(meal),
+                onOpenRecipe: onOpenRecipe,
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MealSlotRowItem extends ConsumerWidget {
+  const _MealSlotRowItem({
+    required this.slot,
+    required this.meal,
+    required this.recipeById,
+    required this.onPick,
+    required this.onToggleLock,
+    required this.onDelete,
+    required this.onOpenRecipe,
+  });
+
+  final MealSlot slot;
+  final PlannedMeal meal;
   final Map<String, Recipe> recipeById;
   final VoidCallback onPick;
-  final ValueChanged<PlannedMeal> onToggleLock;
+  final VoidCallback onToggleLock;
+  final VoidCallback onDelete;
   final ValueChanged<String> onOpenRecipe;
 
   Future<void> _rerollSlot(BuildContext context, WidgetRef ref, PlannedMeal currentMeal) async {
@@ -458,9 +560,9 @@ class _MealSlotRow extends ConsumerWidget {
     final historyEnd = currentMeal.date.add(const Duration(days: 1));
     final existingMeals = await ref.read(plannerRepositoryProvider).getMealsInRange(historyStart, historyEnd);
 
-    final rejected = <(DateTime, MealSlot), Set<String>>{};
+    final rejected = <(DateTime, MealSlot, DishRole), Set<String>>{};
     if (currentMeal.recipeId != null) {
-      rejected[(AppDateUtils.dateOnly(currentMeal.date), slot)] = {currentMeal.recipeId!};
+      rejected[(AppDateUtils.dateOnly(currentMeal.date), slot, currentMeal.role)] = {currentMeal.recipeId!};
     }
 
     final req = GenerationRequest(
@@ -477,7 +579,7 @@ class _MealSlotRow extends ConsumerWidget {
       mealTimes: mealTimes,
       random: Random(),
       rejectedByCell: rejected,
-      restrictToCells: {(AppDateUtils.dateOnly(currentMeal.date), slot)},
+      restrictToCells: {(AppDateUtils.dateOnly(currentMeal.date), slot, currentMeal.role)},
     );
 
     final res = generateMealPlan(req);
@@ -561,9 +663,13 @@ class _MealSlotRow extends ConsumerWidget {
       return ing.copyWith(amount: ing.amount * scalingFactor);
     }).toList();
 
+    final staples = ref.read(staplesStreamProvider).value ?? const [];
+    final stapleNorms = {for (final s in staples) s.normalizedName};
+
     final deductionRes = computeInventoryDeduction(
       currentInventory: inventory,
       ingredients: scaledIngredients,
+      stapleNormalizedNames: stapleNorms,
     );
 
     for (final updatedItem in deductionRes.updatedInventory) {
@@ -589,24 +695,21 @@ class _MealSlotRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final currentMeal = meal;
-    final linkedRecipe = currentMeal?.recipeId != null
-        ? recipeById[currentMeal!.recipeId!]
+    final linkedRecipe = meal.recipeId != null
+        ? recipeById[meal.recipeId!]
         : null;
-    final customTitle = currentMeal?.customTitle;
+    final customTitle = meal.customTitle;
     final hasContent =
         linkedRecipe != null || (customTitle != null && customTitle.isNotEmpty);
 
     final now = ref.watch(nowProvider);
     final mealTimes = ref.watch(mealScheduleStreamProvider).value ?? const {};
-    final isPast = currentMeal != null
-        ? isMealPast(
-            date: currentMeal.date,
-            slot: slot,
-            now: now,
-            mealTimes: mealTimes,
-          )
-        : false;
+    final isPast = isMealPast(
+      date: meal.date,
+      slot: slot,
+      now: now,
+      mealTimes: mealTimes,
+    );
 
     final defaultTime = switch (slot) {
       MealSlot.breakfast => const TimeOfDay(hour: 9, minute: 0),
@@ -623,19 +726,15 @@ class _MealSlotRow extends ConsumerWidget {
       onTap: onPick,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
         child: Row(
           children: [
-            SizedBox(
-              width: 96,
-              child: Text(
-                slot.label,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+            Chip(
+              label: Text(meal.role.label, style: const TextStyle(fontSize: 10)),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 8),
             Expanded(
               child: linkedRecipe != null
                   ? Align(
@@ -651,7 +750,7 @@ class _MealSlotRow extends ConsumerWidget {
                               horizontal: 2,
                             ),
                             child: Text(
-                              '${linkedRecipe.title} (${currentMeal?.servings ?? 4} p.)',
+                              '${linkedRecipe.title} (${meal.servings} p.)',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: theme.colorScheme.primary,
                                 fontWeight: FontWeight.w500,
@@ -666,7 +765,7 @@ class _MealSlotRow extends ConsumerWidget {
                     )
                   : hasContent
                       ? Text(
-                          '${customTitle!} (${currentMeal?.servings ?? 4} p.)',
+                          '${customTitle!} (${meal.servings} p.)',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w500,
                           ),
@@ -680,13 +779,13 @@ class _MealSlotRow extends ConsumerWidget {
                           ),
                         ),
             ),
-            if (currentMeal != null && hasContent)
+            if (hasContent)
               Tooltip(
                 message: isPast
                     ? AppStrings.markTurnedOutWell
                     : AppStrings.markTurnedOutWellDisabled(timeStr),
                 child: Checkbox(
-                  value: currentMeal.turnedOutWell,
+                  value: meal.turnedOutWell,
                   onChanged: isPast
                       ? (val) async {
                           final isChecked = val ?? false;
@@ -694,18 +793,18 @@ class _MealSlotRow extends ConsumerWidget {
                           final recipeRepo = ref.read(recipeRepositoryProvider);
 
                           await repo.setTurnedOutWell(
-                            currentMeal.id,
+                            meal.id,
                             isChecked,
                             isChecked ? DateTime.now() : null,
                           );
 
-                          if (isChecked && currentMeal.recipeId != null) {
+                          if (isChecked && meal.recipeId != null) {
                             await recipeRepo.setCooked(
-                              currentMeal.recipeId!,
+                              meal.recipeId!,
                               true,
                             );
 
-                            if (currentMeal.ingredientsDeductedAt == null) {
+                            if (meal.ingredientsDeductedAt == null) {
                               final deductionMode = ref
                                       .read(inventoryDeductionModeStreamProvider)
                                       .value ??
@@ -715,7 +814,7 @@ class _MealSlotRow extends ConsumerWidget {
                                 await _handleInventoryDeduction(
                                   context,
                                   ref,
-                                  currentMeal,
+                                  meal,
                                   linkedRecipe,
                                   deductionMode,
                                 );
@@ -726,40 +825,39 @@ class _MealSlotRow extends ConsumerWidget {
                       : null,
                 ),
               ),
-            if (currentMeal != null) ...[
-              if (!currentMeal.locked && !isPast)
-                IconButton(
-                  tooltip: AppStrings.rerollAction,
-                  icon: const Icon(Icons.refresh, size: 18),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _rerollSlot(context, ref, currentMeal),
-                ),
+            if (!meal.locked && !isPast)
               IconButton(
-                tooltip: AppStrings.editSlotTooltip,
-                icon: const Icon(Icons.edit_outlined, size: 18),
+                tooltip: AppStrings.rerollAction,
+                icon: const Icon(Icons.refresh, size: 16),
                 visualDensity: VisualDensity.compact,
-                onPressed: onPick,
+                onPressed: () => _rerollSlot(context, ref, meal),
               ),
-              IconButton(
-                tooltip: currentMeal.locked
-                    ? AppStrings.unlockMeal
-                    : AppStrings.lockMeal,
-                icon: Icon(
-                  currentMeal.locked ? Icons.lock : Icons.lock_open_outlined,
-                  size: 18,
-                  color: currentMeal.locked
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-                visualDensity: VisualDensity.compact,
-                onPressed: () => onToggleLock(currentMeal),
+            IconButton(
+              tooltip: AppStrings.editSlotTooltip,
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              visualDensity: VisualDensity.compact,
+              onPressed: onPick,
+            ),
+            IconButton(
+              tooltip: meal.locked
+                  ? AppStrings.unlockMeal
+                  : AppStrings.lockMeal,
+              icon: Icon(
+                meal.locked ? Icons.lock : Icons.lock_open_outlined,
+                size: 16,
+                color: meal.locked
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurfaceVariant,
               ),
-            ] else
-              Icon(
-                Icons.add,
-                size: 18,
-                color: theme.colorScheme.outline,
-              ),
+              visualDensity: VisualDensity.compact,
+              onPressed: onToggleLock,
+            ),
+            IconButton(
+              tooltip: AppStrings.clearSlot,
+              icon: const Icon(Icons.delete_outline, size: 16),
+              visualDensity: VisualDensity.compact,
+              onPressed: onDelete,
+            ),
           ],
         ),
       ),
@@ -785,12 +883,14 @@ class _MealPickerDialog extends StatefulWidget {
   const _MealPickerDialog({
     required this.day,
     required this.slot,
+    required this.role,
     required this.recipes,
     required this.existing,
   });
 
   final DateTime day;
   final MealSlot slot;
+  final DishRole role;
   final List<Recipe> recipes;
   final PlannedMeal? existing;
 
@@ -833,6 +933,13 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
   @override
   Widget build(BuildContext context) {
     final filteredRecipes = widget.recipes.where((recipe) {
+      if (recipe.courses.isNotEmpty && !recipe.courses.contains(widget.slot)) {
+        return false;
+      }
+      final canFill = recipe.role == widget.role ||
+          (widget.role == DishRole.main && recipe.standalone);
+      if (!canFill) return false;
+
       final q = _searchQuery.trim().toLowerCase();
       if (q.isEmpty) return true;
       return recipe.title.toLowerCase().contains(q) ||
@@ -841,7 +948,7 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
 
     return AlertDialog(
       title: Text(
-        '${widget.slot.label} • ${AppDateUtils.formatDayHeader(widget.day)}',
+        '${widget.slot.label} (${widget.role.label}) • ${AppDateUtils.formatDayHeader(widget.day)}',
       ),
       content: SizedBox(
         width: 440,
@@ -940,56 +1047,48 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
               const SizedBox(height: 12),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 240),
-                child: widget.recipes.isEmpty
+                child: filteredRecipes.isEmpty
                     ? const Padding(
                         padding: EdgeInsets.symmetric(vertical: 16),
                         child: Text(
-                          AppStrings.noSavedRecipesForPicker,
+                          AppStrings.noSearchResults,
                           textAlign: TextAlign.center,
                         ),
                       )
-                    : filteredRecipes.isEmpty
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16),
-                            child: Text(
-                              AppStrings.noSearchResults,
-                              textAlign: TextAlign.center,
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: filteredRecipes.length,
+                        separatorBuilder: (_, _) =>
+                            const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final recipe = filteredRecipes[index];
+                          return ListTile(
+                            title: Text(recipe.title),
+                            subtitle: recipe.description.isNotEmpty
+                                ? Text(
+                                    recipe.description,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  )
+                                : null,
+                            trailing: recipe.cooked
+                                ? Icon(
+                                    Icons.verified_outlined,
+                                    size: 18,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  )
+                                : null,
+                            onTap: () => Navigator.of(context).pop(
+                              _MealPickerResult(
+                                recipeId: recipe.id,
+                                servings: _servings,
+                              ),
                             ),
-                          )
-                        : ListView.separated(
-                            shrinkWrap: true,
-                            itemCount: filteredRecipes.length,
-                            separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
-                            itemBuilder: (context, index) {
-                              final recipe = filteredRecipes[index];
-                              return ListTile(
-                                title: Text(recipe.title),
-                                subtitle: recipe.description.isNotEmpty
-                                    ? Text(
-                                        recipe.description,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      )
-                                    : null,
-                                trailing: recipe.cooked
-                                    ? Icon(
-                                        Icons.verified_outlined,
-                                        size: 18,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      )
-                                    : null,
-                                onTap: () => Navigator.of(context).pop(
-                                  _MealPickerResult(
-                                    recipeId: recipe.id,
-                                    servings: _servings,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                          );
+                        },
+                      ),
               ),
             ],
           ],
@@ -1011,17 +1110,12 @@ class _MealPickerDialogState extends State<_MealPickerDialog> {
         ),
         if (_useCustomMode)
           ElevatedButton(
-            onPressed: () {
-              final val = _customController.text.trim();
-              if (val.isNotEmpty) {
-                Navigator.of(context).pop(
-                  _MealPickerResult(
-                    customTitle: val,
-                    servings: _servings,
-                  ),
-                );
-              }
-            },
+            onPressed: () => Navigator.of(context).pop(
+              _MealPickerResult(
+                customTitle: _customController.text.trim(),
+                servings: _servings,
+              ),
+            ),
             child: const Text(AppStrings.save),
           ),
       ],

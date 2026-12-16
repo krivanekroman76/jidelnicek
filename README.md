@@ -6,10 +6,11 @@ A modern meal planning, recipe management, and smart shopping application built 
 
 ## Implemented Features
 
-- **Weekly Meal Planner**: 5 meal slots per day with custom titles or recipe selection, meal locking, past meal status checks, servings adjustment, and per-row re-roll.
-- **Recipe Management**: Create, edit, search, and view detailed recipes with ingredients, steps, timings, and servings.
+- **Weekly Meal Planner**: 5 meal slots per day with multi-role support (Starter, Soup, Main, Dessert), meal locking, past meal status checks, servings adjustment, and per-row re-roll.
+- **Recipe Management**: Create, edit, search, and view detailed recipes with ingredients, steps, timings, dish roles, prep types, and batch counts.
 - **Meal Plan Generator**:
-  - Configurable Day Modes (`normal`, `conservative` with template pools, `experimental` for untried recipes).
+  - Configurable Day Modes (`normal`, `conservative` template pools, `experimental` untried recipes).
+  - Lunch and dinner composition settings (soup + main course) with pairing penalties.
   - Repetition window settings and preview screen with reason chips, warnings, multi-select re-roll, and manual recipe picker.
 - **Day Highlighting & Shop Closures**:
   - Highlights today and tomorrow with custom color tints and badges.
@@ -17,13 +18,12 @@ A modern meal planning, recipe management, and smart shopping application built 
 - **Meal Timing & Outcome Tracking**:
   - Configurable meal end times per slot with time pickers.
   - "Povedlo se" outcome checkbox on planner rows, enabled after meal end time.
-  - Automatic recipe completion (`cooked = true`) and pantry inventory deduction (Ask / Always / Never).
-- **Inventory (Sklad) & Smart Shopping List**:
-  - Pantry inventory tracking with quick amount adjustments and search.
-  - Smart shopping list that ignores past meals, groups items by urgency with color-coded bars, separates fully-stocked items under "Máš doma", and scales ingredients by meal servings.
-  - Late shopping warnings and "Nakoupeno" batch inventory transfer.
+  - Automatic recipe completion (`cooked = true`) and FIFO inventory/lot deduction (`StockLedger`).
+- **Inventory (Sklad), Staples & Smart Shopping List**:
+  - Pantry inventory tracking with counted items, perishable lots (`usableUntil`, `freshUntil`), and staple supplies (*In stock, Running low, Out*).
+  - Smart shopping list that excludes staples from quantity calculations, groups running-low/out staples, handles manual shopping items, and scales ingredients by meal servings.
 - **Recipe Export & Import**:
-  - Export recipes into standard JSON format with selective export.
+  - Export recipes into standard JSON format (formatVersion 2).
   - Import recipes with validation, duplicate detection, and resolution policies.
 
 ---
@@ -51,10 +51,12 @@ For a detailed overview of project structure, naming conventions, repository wir
 
 ---
 
-## What's New in 0.4.0
+## What's New in 0.5.0
 
-- **Intelligent Meal Plan Generator**: Added day modes (`normal`, `conservative` template pools, `experimental` untried recipes), repetition windows, generator configuration dialog, draft preview screen, and per-row planner re-rolls with Undo.
-- **Servings Scaling**: Added per-meal servings adjustment in the planner and automatic scaling in shopping needs calculation.
+- **Staples & Manual Shopping Items**: Track pantry staples by status, suggest staples from recipes, and add manual shopping items.
+- **Dish Roles & Multi-Course Composition**: Multi-role planner cells (Starter, Soup, Main, Dessert) with lunch/dinner composition settings and pairing penalties.
+- **Perishable Food with Expiry Dates & FIFO StockLedger**: `StockLedger` managing inventory lots, expiry (`usableUntil`), freshness (`freshUntil`), and warnings.
+- **Batch Cooking & Leftovers**: Support for recipes with `mealsPerBatch > 1`, baking days, and automatic leftover pre-assignment.
 
 ---
 
@@ -66,7 +68,7 @@ For a detailed overview of project structure, naming conventions, repository wir
    flutter pub get
    ```
 3. **Generate Drift Code**:
-   ```bash
+   ```dart
    dart run build_runner build --delete-conflicting-outputs
    ```
 4. **Run the App (Windows Desktop)**:

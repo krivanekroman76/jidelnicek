@@ -6,16 +6,24 @@ import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/id_generator.dart';
 import '../../../core/utils/number_utils.dart';
 import '../../../core/utils/unit_converter.dart';
+import '../../inventory/data/inventory_lot_providers.dart';
 import '../../inventory/data/inventory_providers.dart';
+import '../../inventory/data/perishable_profile_providers.dart';
+import '../../inventory/data/staple_providers.dart';
 import '../../inventory/domain/inventory_item.dart';
+import '../../inventory/domain/inventory_lot.dart';
+import '../../inventory/domain/perishable_profile.dart';
+import '../../inventory/domain/staple.dart';
+import '../../recipes/domain/ingredient.dart';
+import '../data/manual_shopping_providers.dart';
 import '../data/shopping_providers.dart';
 import '../domain/compute_shopping_needs.dart';
+import '../domain/manual_shopping_item.dart';
 import '../domain/shopping_item.dart';
 import '../domain/shopping_range.dart';
 import '../domain/shopping_urgency.dart';
 
-/// Displays computed shopping needs with urgency grouping, color-coded urgency bars,
-/// "Máš doma" stock section, and editable purchased amounts for inventory transfer.
+/// Displays computed shopping needs, staples running low/out, and manual shopping items.
 class ShoppingScreen extends ConsumerStatefulWidget {
   const ShoppingScreen({super.key});
 
@@ -86,11 +94,119 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     }
   }
 
-  Future<void> _markPurchased(
+  Future<void> _addManualItemDialog(BuildContext context, WidgetRef ref) async {
+    final nameController = TextEditingController();
+    final amountController = TextEditingController();
+    final noteController = TextEditingController();
+    var selectedUnit = IngredientUnit.pcs;
+
+    final result = await showDialog<ManualShoppingItem>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text(AppStrings.addManualItem),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: AppStrings.itemNameLabel,
+                  ),
+                  autofocus: true,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: amountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.itemAmountLabel,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButtonFormField<IngredientUnit>(
+                        initialValue: selectedUnit,
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.ingredientUnitLabel,
+                        ),
+                        items: [
+                          for (final unit in IngredientUnit.values)
+                            DropdownMenuItem(
+                              value: unit,
+                              child: Text(unit.label),
+                            ),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => selectedUnit = val);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: noteController,
+                  decoration: const InputDecoration(
+                    labelText: AppStrings.ingredientNoteLabel,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(null),
+              child: const Text(AppStrings.cancel),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final name = nameController.text.trim();
+                if (name.isEmpty) return;
+                final amount = double.tryParse(
+                  amountController.text.replaceAll(',', '.'),
+                );
+
+                final item = ManualShoppingItem(
+                  id: IdGenerator.nextId(),
+                  name: name,
+                  amount: amount,
+                  unit: amount != null ? selectedUnit : null,
+                  note: noteController.text.trim(),
+                  createdAt: DateTime.now(),
+                );
+                Navigator.of(dialogContext).pop(item);
+              },
+              child: const Text(AppStrings.save),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result != null) {
+      await ref.read(manualShoppingRepositoryProvider).saveItem(result);
+    }
+  }
+
+  Future<void> _markCheckedPurchased(
     BuildContext context,
     WidgetRef ref,
     List<ShoppingNeedLine> lines,
     Set<String> checkedIds,
+    List<StapleShoppingLine> stapleLines,
+    List<ManualShoppingItem> manualItems,
   ) async {
     final checkedLines = lines.where((line) {
       if (line.toBuy <= 0) return false;
@@ -101,45 +217,139 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       return checkedIds.contains(id);
     }).toList();
 
-    if (checkedLines.isEmpty) return;
+    final profiles = ref.read(perishableProfilesStreamProvider).value ?? const [];
+    final profileMap = {for (final p in profiles) p.normalizedName: p};
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => _ConfirmPurchaseDialog(
-        checkedLines: checkedLines,
-        editedAmounts: _editedAmounts,
-      ),
-    );
-
-    if (confirmed != true || !context.mounted) return;
-
-    final inventoryItems = checkedLines.map((line) {
-      final amount = _getEffectiveAmount(line);
-      return InventoryItem(
-        id: IdGenerator.nextId(),
-        name: line.name,
-        amount: amount,
-        unit: line.unit,
-        updatedAt: DateTime.now(),
+    if (checkedLines.isNotEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => _ConfirmPurchaseDialog(
+          checkedLines: checkedLines,
+          editedAmounts: _editedAmounts,
+          profileMap: profileMap,
+        ),
       );
-    }).toList();
 
-    await ref
-        .read(inventoryRepositoryProvider)
-        .addPurchasedItems(inventoryItems);
+      if (confirmed == true && context.mounted) {
+        final now = DateTime.now();
+        final today = AppDateUtils.dateOnly(now);
+
+        for (final line in checkedLines) {
+          final amount = _getEffectiveAmount(line);
+          final normName = UnitConverter.normalizeName(line.name);
+          final profile = profileMap[normName];
+
+          if (profile != null) {
+            final usableUntil = today.add(Duration(days: profile.defaultUsableDays));
+            final freshUntil = profile.defaultFreshDays != null
+                ? today.add(Duration(days: profile.defaultFreshDays!))
+                : null;
+
+            await ref.read(inventoryLotRepositoryProvider).saveLot(
+                  InventoryLot(
+                    id: IdGenerator.nextId(),
+                    normalizedName: normName,
+                    displayName: line.name,
+                    amount: amount,
+                    unit: line.unit,
+                    boughtOn: today,
+                    freshUntil: freshUntil,
+                    usableUntil: usableUntil,
+                  ),
+                );
+          } else {
+            await ref.read(inventoryRepositoryProvider).saveItem(
+                  InventoryItem(
+                    id: IdGenerator.nextId(),
+                    name: line.name,
+                    amount: amount,
+                    unit: line.unit,
+                    updatedAt: now,
+                  ),
+                );
+          }
+        }
+      }
+    }
+
+    for (final stapleLine in stapleLines) {
+      final id = stapleShoppingId(stapleLine.stapleId);
+      if (checkedIds.contains(id)) {
+        await ref
+            .read(stapleRepositoryProvider)
+            .setStapleStatus(stapleLine.stapleId, StapleStatus.inStock);
+      }
+    }
+
+    final staples = ref.read(staplesStreamProvider).value ?? const [];
+    final stapleNormMap = {for (final s in staples) s.normalizedName: s};
+    final inventoryItems = ref.read(inventoryListProvider).value ?? const [];
+    final inventoryNormMap = {for (final i in inventoryItems) UnitConverter.normalizeName(i.name): i};
+
+    for (final manual in manualItems) {
+      final id = manualShoppingId(manual.id);
+      if (checkedIds.contains(id)) {
+        final normName = UnitConverter.normalizeName(manual.name);
+        if (stapleNormMap.containsKey(normName)) {
+          await ref.read(stapleRepositoryProvider).setStapleStatus(
+                stapleNormMap[normName]!.id,
+                StapleStatus.inStock,
+              );
+        } else if (manual.amount != null && manual.unit != null) {
+          final profile = profileMap[normName];
+          if (profile != null) {
+            final now = DateTime.now();
+            final today = AppDateUtils.dateOnly(now);
+            await ref.read(inventoryLotRepositoryProvider).saveLot(
+                  InventoryLot(
+                    id: IdGenerator.nextId(),
+                    normalizedName: normName,
+                    displayName: manual.name,
+                    amount: manual.amount!,
+                    unit: manual.unit!,
+                    boughtOn: today,
+                    freshUntil: profile.defaultFreshDays != null
+                        ? today.add(Duration(days: profile.defaultFreshDays!))
+                        : null,
+                    usableUntil: today.add(Duration(days: profile.defaultUsableDays)),
+                    note: manual.note,
+                  ),
+                );
+          } else if (inventoryNormMap.containsKey(normName)) {
+            final inv = inventoryNormMap[normName]!;
+            try {
+              final converted = UnitConverter.convertUnitAmount(
+                manual.amount!,
+                manual.unit!,
+                inv.unit,
+              );
+              await ref.read(inventoryRepositoryProvider).adjustAmount(inv.id, converted);
+            } catch (_) {
+              await ref.read(inventoryRepositoryProvider).saveItem(
+                    InventoryItem(
+                      id: IdGenerator.nextId(),
+                      name: manual.name,
+                      amount: manual.amount!,
+                      unit: manual.unit!,
+                      note: manual.note,
+                      updatedAt: DateTime.now(),
+                    ),
+                  );
+            }
+          }
+        }
+        await ref.read(manualShoppingRepositoryProvider).setChecked(manual.id, true);
+      }
+    }
+
     await ref.read(shoppingRepositoryProvider).clearChecked();
-
     setState(() {
       _editedAmounts.clear();
     });
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Přidáno ${inventoryItems.length} položek do skladu.',
-          ),
-        ),
+        const SnackBar(content: Text('Vybrané položky byly nakoupeny.')),
       );
     }
   }
@@ -182,8 +392,9 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
     final rangeMode = ref.watch(shoppingRangeProvider);
     final dateRange = ref.watch(shoppingDateRangeProvider);
     final deductInventory = ref.watch(deductInventoryProvider);
-    final linesAsync = ref.watch(computedShoppingNeedsProvider);
+    final needsResultAsync = ref.watch(computedShoppingNeedsProvider);
     final storedItemsAsync = ref.watch(shoppingItemsStreamProvider);
+    final manualItemsAsync = ref.watch(manualShoppingStreamProvider);
 
     final storedItems = storedItemsAsync.value ?? const [];
     final checkedIds = {
@@ -191,17 +402,32 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
         if (item.checked) item.id,
     };
 
-    final allLines = linesAsync.value ?? const [];
+    final manualItems = (manualItemsAsync.value ?? const [])
+        .where((m) => !m.checked)
+        .toList();
+
+    final needsResult = needsResultAsync.value ??
+        const ShoppingNeedsResult(needLines: [], stapleLines: []);
+    final allLines = needsResult.needLines;
+    final stapleLines = needsResult.stapleLines;
     final toBuyLines = allLines.where((l) => l.toBuy > 0).toList();
     final inStockLines = allLines.where((l) => l.toBuy <= 0).toList();
 
+    final totalItemsCount =
+        toBuyLines.length + stapleLines.length + manualItems.length;
     final checkedCount = toBuyLines.where((line) {
-      final id = aggregatedItemId(
-        UnitConverter.normalizeName(line.name),
-        line.unit.name,
-      );
-      return checkedIds.contains(id);
-    }).length;
+          final id = aggregatedItemId(
+            UnitConverter.normalizeName(line.name),
+            line.unit.name,
+          );
+          return checkedIds.contains(id);
+        }).length +
+        stapleLines
+            .where((s) => checkedIds.contains(stapleShoppingId(s.stapleId)))
+            .length +
+        manualItems
+            .where((m) => checkedIds.contains(manualShoppingId(m.id)))
+            .length;
 
     final theme = Theme.of(context);
 
@@ -223,10 +449,21 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
       appBar: AppBar(
         title: const Text(AppStrings.shoppingTitle),
         actions: [
+          IconButton(
+            tooltip: AppStrings.addManualItem,
+            icon: const Icon(Icons.add_shopping_cart),
+            onPressed: () => _addManualItemDialog(context, ref),
+          ),
           if (checkedCount > 0) ...[
             ElevatedButton.icon(
-              onPressed: () =>
-                  _markPurchased(context, ref, allLines, checkedIds),
+              onPressed: () => _markCheckedPurchased(
+                context,
+                ref,
+                allLines,
+                checkedIds,
+                stapleLines,
+                manualItems,
+              ),
               icon: const Icon(Icons.inventory),
               label: Text(AppStrings.markPurchased),
             ),
@@ -350,7 +587,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
           ),
           const Divider(height: 1),
           Expanded(
-            child: linesAsync.when(
+            child: needsResultAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => Center(
                 child: Padding(
@@ -358,8 +595,10 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                   child: Text('${AppStrings.errorGeneric}\n$error'),
                 ),
               ),
-              data: (needLines) {
-                if (needLines.isEmpty) {
+              data: (result) {
+                if (result.needLines.isEmpty &&
+                    result.stapleLines.isEmpty &&
+                    manualItems.isEmpty) {
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -390,7 +629,7 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                         child: Text(
                           AppStrings.checkedProgress(
                             checkedCount,
-                            toBuyLines.length,
+                            totalItemsCount,
                           ),
                           style: theme.textTheme.labelLarge,
                         ),
@@ -400,6 +639,68 @@ class _ShoppingScreenState extends ConsumerState<ShoppingScreen> {
                       child: ListView(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         children: [
+                          if (stapleLines.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+                              child: Text(
+                                AppStrings.groupStaples,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                            ),
+                            for (final sLine in stapleLines)
+                              _StapleItemCard(
+                                stapleLine: sLine,
+                                checkedIds: checkedIds,
+                                onChanged: (val) {
+                                  final id = stapleShoppingId(sLine.stapleId);
+                                  ref.read(shoppingRepositoryProvider).saveItem(
+                                        ShoppingItem(
+                                          id: id,
+                                          name: sLine.name,
+                                          amount: 1,
+                                          unit: IngredientUnit.pcs,
+                                          checked: val ?? false,
+                                          sourceDate: sLine.firstNeededDate,
+                                        ),
+                                      );
+                                },
+                              ),
+                          ],
+                          if (manualItems.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+                              child: Text(
+                                AppStrings.groupManual,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                            for (final mItem in manualItems)
+                              _ManualItemCard(
+                                manualItem: mItem,
+                                checkedIds: checkedIds,
+                                onChanged: (val) {
+                                  final id = manualShoppingId(mItem.id);
+                                  ref.read(shoppingRepositoryProvider).saveItem(
+                                        ShoppingItem(
+                                          id: id,
+                                          name: mItem.name,
+                                          amount: mItem.amount ?? 1,
+                                          unit: mItem.unit ?? IngredientUnit.pcs,
+                                          checked: val ?? false,
+                                        ),
+                                      );
+                                },
+                                onDelete: () => ref
+                                    .read(manualShoppingRepositoryProvider)
+                                    .deleteItem(mItem.id),
+                              ),
+                          ],
                           for (final groupTitle in groupOrder)
                             if (grouped.containsKey(groupTitle)) ...[
                               Padding(
@@ -502,6 +803,128 @@ class _LegendItem extends StatelessWidget {
   }
 }
 
+class _StapleItemCard extends StatelessWidget {
+  const _StapleItemCard({
+    required this.stapleLine,
+    required this.checkedIds,
+    required this.onChanged,
+  });
+
+  final StapleShoppingLine stapleLine;
+  final Set<String> checkedIds;
+  final ValueChanged<bool?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final id = stapleShoppingId(stapleLine.stapleId);
+    final isChecked = checkedIds.contains(id);
+    final isOut = stapleLine.status == StapleStatus.out;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Container(
+              width: 6,
+              color: isOut ? theme.colorScheme.error : theme.colorScheme.tertiary,
+            ),
+            Expanded(
+              child: CheckboxListTile(
+                value: isChecked,
+                onChanged: onChanged,
+                title: Text(
+                  stapleLine.name,
+                  style: isChecked
+                      ? TextStyle(
+                          decoration: TextDecoration.lineThrough,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        )
+                      : theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                ),
+                subtitle: stapleLine.firstNeededDate != null
+                    ? Text(
+                        'Potřeba od: ${AppDateUtils.formatDayHeader(stapleLine.firstNeededDate!)}',
+                        style: theme.textTheme.bodySmall,
+                      )
+                    : null,
+                secondary: Chip(
+                  label: Text(stapleLine.status.label),
+                  backgroundColor: isOut
+                      ? theme.colorScheme.errorContainer
+                      : theme.colorScheme.tertiaryContainer,
+                  labelStyle: TextStyle(
+                    color: isOut
+                        ? theme.colorScheme.onErrorContainer
+                        : theme.colorScheme.onTertiaryContainer,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ManualItemCard extends StatelessWidget {
+  const _ManualItemCard({
+    required this.manualItem,
+    required this.checkedIds,
+    required this.onChanged,
+    required this.onDelete,
+  });
+
+  final ManualShoppingItem manualItem;
+  final Set<String> checkedIds;
+  final ValueChanged<bool?> onChanged;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final id = manualShoppingId(manualItem.id);
+    final isChecked = checkedIds.contains(id);
+
+    return Card(
+      child: CheckboxListTile(
+        value: isChecked,
+        onChanged: onChanged,
+        title: Text(
+          manualItem.name,
+          style: isChecked
+              ? TextStyle(
+                  decoration: TextDecoration.lineThrough,
+                  color: theme.colorScheme.onSurfaceVariant,
+                )
+              : theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+        ),
+        subtitle: manualItem.amount != null && manualItem.unit != null
+            ? Text(
+                '${NumberUtils.formatAmount(manualItem.amount!)} ${manualItem.unit!.label}${manualItem.note.isNotEmpty ? ' • ${manualItem.note}' : ''}',
+                style: theme.textTheme.bodySmall,
+              )
+            : manualItem.note.isNotEmpty
+                ? Text(manualItem.note, style: theme.textTheme.bodySmall)
+                : null,
+        secondary: IconButton(
+          icon: const Icon(Icons.delete_outline, size: 20),
+          onPressed: onDelete,
+        ),
+        controlAffinity: ListTileControlAffinity.leading,
+      ),
+    );
+  }
+}
+
 class _ShoppingItemCard extends StatelessWidget {
   const _ShoppingItemCard({
     required this.line,
@@ -575,6 +998,14 @@ class _ShoppingItemCard extends StatelessWidget {
                       '${AppStrings.neededLabel}: $neededLabel | ${AppStrings.inStockLabel}: $inStockLabel',
                       style: theme.textTheme.bodySmall,
                     ),
+                    if (line.suggestedDate != null)
+                      Text(
+                        'Nekupuj dřív než ${AppDateUtils.formatDayHeader(line.suggestedDate!)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     if (line.isLate)
                       Tooltip(
                         message: AppStrings.shoppingLateWarning,
@@ -627,10 +1058,12 @@ class _ConfirmPurchaseDialog extends StatefulWidget {
   const _ConfirmPurchaseDialog({
     required this.checkedLines,
     required this.editedAmounts,
+    required this.profileMap,
   });
 
   final List<ShoppingNeedLine> checkedLines;
   final Map<String, double> editedAmounts;
+  final Map<String, PerishableProfile> profileMap;
 
   @override
   State<_ConfirmPurchaseDialog> createState() => _ConfirmPurchaseDialogState();
@@ -692,15 +1125,30 @@ class _ConfirmPurchaseDialogState extends State<_ConfirmPurchaseDialog> {
                     line.unit.name,
                   );
                   final controller = _controllers[id]!;
+                  final normName = UnitConverter.normalizeName(line.name);
+                  final isPerishable = widget.profileMap.containsKey(normName);
 
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            line.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                line.name,
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              if (isPerishable)
+                                Text(
+                                  'Rychle se kazící (bude vytvořena šarže)',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 12),

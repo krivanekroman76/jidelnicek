@@ -48,6 +48,7 @@ class Ingredient {
     required this.amount,
     required this.unit,
     this.note = '',
+    this.needsFresh = false,
   });
 
   final String? group;
@@ -55,6 +56,7 @@ class Ingredient {
   final double amount;
   final IngredientUnit unit;
   final String note;
+  final bool needsFresh;
 
   Ingredient copyWith({
     String? group,
@@ -63,6 +65,7 @@ class Ingredient {
     double? amount,
     IngredientUnit? unit,
     String? note,
+    bool? needsFresh,
   }) {
     return Ingredient(
       group: clearGroup ? null : (group ?? this.group),
@@ -70,6 +73,7 @@ class Ingredient {
       amount: amount ?? this.amount,
       unit: unit ?? this.unit,
       note: note ?? this.note,
+      needsFresh: needsFresh ?? this.needsFresh,
     );
   }
 
@@ -80,6 +84,7 @@ class Ingredient {
       'amount': amount,
       'unit': unit.toJson(),
       'note': note,
+      'needsFresh': needsFresh,
     };
   }
 
@@ -90,6 +95,7 @@ class Ingredient {
       amount: (json['amount'] as num?)?.toDouble() ?? 0,
       unit: IngredientUnit.fromJson(json['unit'] as String? ?? ''),
       note: json['note'] as String? ?? '',
+      needsFresh: json['needsFresh'] as bool? ?? false,
     );
   }
 
@@ -101,9 +107,10 @@ class Ingredient {
         other.name == name &&
         other.amount == amount &&
         other.unit == unit &&
-        other.note == note;
+        other.note == note &&
+        other.needsFresh == needsFresh;
   }
 
   @override
-  int get hashCode => Object.hash(group, name, amount, unit, note);
+  int get hashCode => Object.hash(group, name, amount, unit, note, needsFresh);
 }

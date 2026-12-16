@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../recipes/domain/dish_role.dart';
 import '../domain/meal_slot.dart';
 import '../domain/planned_meal.dart';
 import '../domain/planner_repository.dart';
@@ -52,6 +53,9 @@ class DriftPlannerRepository implements PlannerRepository {
             turnedOutWell: Value(meal.turnedOutWell),
             outcomeMarkedAt: Value(meal.outcomeMarkedAt),
             ingredientsDeductedAt: Value(meal.ingredientsDeductedAt),
+            role: Value(meal.role.toJson()),
+            batchId: Value(meal.batchId),
+            isLeftover: Value(meal.isLeftover),
           ),
         );
   }
@@ -103,6 +107,9 @@ class DriftPlannerRepository implements PlannerRepository {
       turnedOutWell: row.turnedOutWell,
       outcomeMarkedAt: row.outcomeMarkedAt,
       ingredientsDeductedAt: row.ingredientsDeductedAt,
+      role: DishRole.fromJson(row.role),
+      batchId: row.batchId,
+      isLeftover: row.isLeftover,
     );
   }
 }

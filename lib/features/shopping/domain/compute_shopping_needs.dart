@@ -4,6 +4,10 @@ import '../../../core/constants.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/unit_converter.dart';
 import '../../inventory/domain/inventory_item.dart';
+import '../../inventory/domain/inventory_lot.dart';
+import '../../inventory/domain/perishable_profile.dart';
+import '../../inventory/domain/staple.dart';
+import '../../inventory/domain/stock_ledger.dart';
 import '../../planner/data/planner_providers.dart';
 import '../../planner/domain/meal_slot.dart';
 import '../../planner/domain/meal_timing.dart';
@@ -15,7 +19,7 @@ import '../../settings/domain/shop_schedule.dart';
 import 'shopping_urgency.dart';
 
 /// Represents an aggregated shopping need line computed from planned meals
-/// and current inventory state.
+/// and current inventory state using [StockLedger].
 @immutable
 class ShoppingNeedLine {
   const ShoppingNeedLine({
@@ -99,19 +103,32 @@ class ShoppingNeedLine {
       );
 }
 
-class _VirtualInventoryTracker {
-  _VirtualInventoryTracker(InventoryItem item)
-      : id = item.id,
-        name = item.name,
-        normalizedName = UnitConverter.normalizeName(item.name),
-        unit = item.unit,
-        virtualAmount = item.amount;
+/// Represents a staple item needed in shopping (running low or out).
+@immutable
+class StapleShoppingLine {
+  const StapleShoppingLine({
+    required this.stapleId,
+    required this.name,
+    required this.status,
+    this.firstNeededDate,
+  });
 
-  final String id;
+  final String stapleId;
   final String name;
-  final String normalizedName;
-  final IngredientUnit unit;
-  double virtualAmount;
+  final StapleStatus status;
+  final DateTime? firstNeededDate;
+}
+
+/// Combined result of computed shopping needs and staple lines.
+@immutable
+class ShoppingNeedsResult {
+  const ShoppingNeedsResult({
+    required this.needLines,
+    required this.stapleLines,
+  });
+
+  final List<ShoppingNeedLine> needLines;
+  final List<StapleShoppingLine> stapleLines;
 }
 
 class _MutableNeedLine {
@@ -134,13 +151,16 @@ IngredientUnit _canonicalUnit(IngredientUnit unit) {
   return unit;
 }
 
-/// Computes required shopping lines for [plannedMeals] in [range], consuming
-/// virtual [inventory] chronologically when [deductInventory] is `true`,
-/// and ignoring past meals based on [now] and [mealTimes].
-List<ShoppingNeedLine> computeShoppingNeeds({
+/// Computes required shopping lines and staple lines for [plannedMeals] in [range],
+/// using [StockLedger] for chronological FIFO inventory and perishable lot consumption,
+/// skipping leftover meals for batch recipes.
+ShoppingNeedsResult computeShoppingNeeds({
   required List<PlannedMeal> plannedMeals,
   required List<Recipe> recipes,
   required List<InventoryItem> inventory,
+  required List<InventoryLot> lots,
+  required List<PerishableProfile> perishableProfiles,
+  required List<Staple> staples,
   required ShopSchedule shopSchedule,
   required DateRange range,
   required DateTime now,
@@ -150,16 +170,25 @@ List<ShoppingNeedLine> computeShoppingNeeds({
   final today = AppDateUtils.dateOnly(now);
   final effectiveStart = range.start.isBefore(today) ? today : range.start;
   if (effectiveStart.isAfter(range.end)) {
-    return const [];
+    return const ShoppingNeedsResult(needLines: [], stapleLines: []);
   }
 
   final recipeById = <String, Recipe>{
     for (final recipe in recipes) recipe.id: recipe,
   };
 
-  // Filter out past meals and meals outside effective range
+  final stapleMap = <String, Staple>{
+    for (final s in staples) s.normalizedName: s,
+  };
+
+  final profileMap = <String, PerishableProfile>{
+    for (final p in perishableProfiles) p.normalizedName: p,
+  };
+
   final sortedMeals = plannedMeals
       .where((m) {
+        // Leftover meals add nothing to shopping needs
+        if (m.isLeftover) return false;
         final d = AppDateUtils.dateOnly(m.date);
         if (d.isBefore(effectiveStart) || d.isAfter(range.end)) return false;
         if (isMealPast(date: m.date, slot: m.slot, now: now, mealTimes: mealTimes)) {
@@ -175,12 +204,14 @@ List<ShoppingNeedLine> computeShoppingNeeds({
       return a.slot.index.compareTo(b.slot.index);
     });
 
-  // Track virtual inventory state for chronological consumption
-  final virtualTracker = deductInventory
-      ? inventory.map((item) => _VirtualInventoryTracker(item)).toList()
-      : <_VirtualInventoryTracker>[];
+  final ledger = StockLedger(
+    lots: lots,
+    plainItems: inventory,
+    today: today,
+  );
 
   final linesByKey = <String, _MutableNeedLine>{};
+  final stapleUsedDates = <String, DateTime>{};
 
   for (final meal in sortedMeals) {
     final recipeId = meal.recipeId;
@@ -197,43 +228,29 @@ List<ShoppingNeedLine> computeShoppingNeeds({
       if (displayName.isEmpty) continue;
 
       final normName = UnitConverter.normalizeName(displayName);
-      final canonicalU = _canonicalUnit(ingredient.unit);
 
+      if (stapleMap.containsKey(normName)) {
+        stapleUsedDates.putIfAbsent(normName, () => mealDate);
+        continue;
+      }
+
+      final canonicalU = _canonicalUnit(ingredient.unit);
       final neededAmount = UnitConverter.convertUnitAmount(
         ingredient.amount * scalingFactor,
         ingredient.unit,
         canonicalU,
       );
 
-      var remainingToSatisfy = neededAmount;
-
-      if (deductInventory && remainingToSatisfy > 0) {
-        for (final inv in virtualTracker) {
-          if (inv.virtualAmount <= 0) continue;
-          if (inv.normalizedName == normName &&
-              UnitConverter.areUnitsCompatible(inv.unit, ingredient.unit)) {
-            final invCanonicalU = _canonicalUnit(inv.unit);
-            final invAmountInCanonical = UnitConverter.convertUnitAmount(
-              inv.virtualAmount,
-              inv.unit,
-              invCanonicalU,
-            );
-
-            if (invAmountInCanonical >= remainingToSatisfy) {
-              final consumedInInvUnit = UnitConverter.convertUnitAmount(
-                remainingToSatisfy,
-                invCanonicalU,
-                inv.unit,
-              );
-              inv.virtualAmount -= consumedInInvUnit;
-              remainingToSatisfy = 0;
-              break;
-            } else {
-              remainingToSatisfy -= invAmountInCanonical;
-              inv.virtualAmount = 0;
-            }
-          }
-        }
+      double remainingToSatisfy = neededAmount;
+      if (deductInventory && neededAmount > 0) {
+        final consumed = ledger.consume(
+          ingredient.name,
+          neededAmount,
+          canonicalU,
+          mealDate,
+          needsFresh: ingredient.needsFresh,
+        );
+        remainingToSatisfy = (neededAmount - consumed).clamp(0.0, double.infinity);
       }
 
       final key = '$normName::${canonicalU.name}';
@@ -245,14 +262,13 @@ List<ShoppingNeedLine> computeShoppingNeeds({
       line.needed += neededAmount;
       line.toBuy += remainingToSatisfy;
 
-      // If inventory couldn't cover this need, this is when inventory ran out
       if (remainingToSatisfy > 0) {
         line.firstNeededDate ??= mealDate;
       }
     }
   }
 
-  // Populate total inventory stock available (`inStock`) and set firstNeededDate fallback if needed
+  // Populate total inStock from initial inventory + lots
   if (deductInventory) {
     for (final line in linesByKey.values) {
       final normName = UnitConverter.normalizeName(line.displayName);
@@ -261,12 +277,15 @@ List<ShoppingNeedLine> computeShoppingNeeds({
         if (UnitConverter.normalizeName(inv.name) == normName &&
             UnitConverter.areUnitsCompatible(inv.unit, line.unit)) {
           try {
-            final converted = UnitConverter.convertUnitAmount(
-              inv.amount,
-              inv.unit,
-              line.unit,
-            );
-            totalStock += converted;
+            totalStock += UnitConverter.convertUnitAmount(inv.amount, inv.unit, line.unit);
+          } catch (_) {}
+        }
+      }
+      for (final lot in lots) {
+        if (UnitConverter.normalizeName(lot.displayName) == normName &&
+            UnitConverter.areUnitsCompatible(lot.unit, line.unit)) {
+          try {
+            totalStock += UnitConverter.convertUnitAmount(lot.amount, lot.unit, line.unit);
           } catch (_) {}
         }
       }
@@ -281,13 +300,23 @@ List<ShoppingNeedLine> computeShoppingNeeds({
     }
   }
 
-  final result = <ShoppingNeedLine>[];
+  final needLines = <ShoppingNeedLine>[];
 
   for (final line in linesByKey.values) {
     final firstDate = line.firstNeededDate ?? effectiveStart;
 
-    // Calculate buyByDate: last open shop date on or before firstNeededDate (only if toBuy > 0)
     DateTime? buyByDate;
+    DateTime? suggestedDate;
+
+    final normName = UnitConverter.normalizeName(line.displayName);
+    final profile = profileMap[normName];
+    if (profile != null && line.toBuy > 0) {
+      final notBefore = firstDate.subtract(Duration(days: profile.defaultUsableDays));
+      if (notBefore.isAfter(today)) {
+        suggestedDate = notBefore;
+      }
+    }
+
     if (line.toBuy > 0) {
       var checkDate = firstDate;
       for (var i = 0; i < 60; i++) {
@@ -310,7 +339,7 @@ List<ShoppingNeedLine> computeShoppingNeeds({
       shopSchedule: shopSchedule,
     );
 
-    result.add(
+    needLines.add(
       ShoppingNeedLine(
         name: line.displayName,
         unit: line.unit,
@@ -321,12 +350,12 @@ List<ShoppingNeedLine> computeShoppingNeeds({
         buyByDate: buyByDate,
         urgency: urgencyRes.urgency,
         isLate: urgencyRes.isLate,
-        suggestedDate: urgencyRes.suggestedDate,
+        suggestedDate: suggestedDate ?? urgencyRes.suggestedDate,
       ),
     );
   }
 
-  result.sort((a, b) {
+  needLines.sort((a, b) {
     if (a.urgency.index != b.urgency.index) {
       return a.urgency.index.compareTo(b.urgency.index);
     }
@@ -336,5 +365,26 @@ List<ShoppingNeedLine> computeShoppingNeeds({
         .compareTo(UnitConverter.normalizeName(b.name));
   });
 
-  return result;
+  final stapleLines = <StapleShoppingLine>[];
+  for (final staple in staples) {
+    if (staple.status == StapleStatus.runningLow ||
+        staple.status == StapleStatus.out) {
+      stapleLines.add(
+        StapleShoppingLine(
+          stapleId: staple.id,
+          name: staple.displayName,
+          status: staple.status,
+          firstNeededDate: stapleUsedDates[staple.normalizedName],
+        ),
+      );
+    }
+  }
+
+  stapleLines.sort((a, b) {
+    if (a.status == StapleStatus.out && b.status != StapleStatus.out) return -1;
+    if (a.status != StapleStatus.out && b.status == StapleStatus.out) return 1;
+    return a.name.compareTo(b.name);
+  });
+
+  return ShoppingNeedsResult(needLines: needLines, stapleLines: stapleLines);
 }

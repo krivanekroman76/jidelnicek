@@ -22,6 +22,11 @@ class Recipes extends Table {
   TextColumn get source => text().nullable()();
   BoolColumn get cooked => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
+  TextColumn get role => text().withDefault(const Constant('main'))();
+  BoolColumn get standalone => boolean().withDefault(const Constant(true))();
+  TextColumn get prepType => text().withDefault(const Constant('cook'))();
+  IntColumn get shelfLifeDays => integer().nullable()();
+  IntColumn get mealsPerBatch => integer().withDefault(const Constant(1))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -38,6 +43,7 @@ class Ingredients extends Table {
   RealColumn get amount => real()();
   TextColumn get unit => text()();
   TextColumn get note => text().withDefault(const Constant(''))();
+  BoolColumn get needsFresh => boolean().withDefault(const Constant(false))();
 }
 
 @DataClassName('RecipeStepRow')
@@ -66,6 +72,9 @@ class PlannedMeals extends Table {
   BoolColumn get turnedOutWell => boolean().withDefault(const Constant(false))();
   DateTimeColumn get outcomeMarkedAt => dateTime().nullable()();
   DateTimeColumn get ingredientsDeductedAt => dateTime().nullable()();
+  TextColumn get role => text().withDefault(const Constant('main'))();
+  TextColumn get batchId => text().nullable()();
+  BoolColumn get isLeftover => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -151,6 +160,8 @@ class GeneratorSettingsTables extends Table {
 class GeneratorDayProfilesTables extends Table {
   IntColumn get weekday => integer()();
   TextColumn get mode => text()();
+  TextColumn get lunchRolesJson => text().withDefault(const Constant('["main"]'))();
+  TextColumn get dinnerRolesJson => text().withDefault(const Constant('["main"]'))();
 
   @override
   Set<Column> get primaryKey => {weekday};
@@ -162,6 +173,70 @@ class GeneratorTemplatesTables extends Table {
   IntColumn get weekday => integer()();
   TextColumn get slot => text()();
   TextColumn get recipeId => text()();
+}
+
+@DataClassName('StapleRow')
+class Staples extends Table {
+  TextColumn get id => text()();
+  TextColumn get normalizedName => text()();
+  TextColumn get displayName => text()();
+  TextColumn get status => text().withDefault(const Constant('inStock'))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('ManualShoppingItemRow')
+class ManualShoppingItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  RealColumn get amount => real().nullable()();
+  TextColumn get unit => text().nullable()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime()();
+  BoolColumn get checked => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('PerishableProfileRow')
+class PerishableProfiles extends Table {
+  TextColumn get normalizedName => text()();
+  TextColumn get displayName => text()();
+  IntColumn get defaultUsableDays => integer()();
+  IntColumn get defaultFreshDays => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {normalizedName};
+}
+
+@DataClassName('InventoryLotRow')
+class InventoryLots extends Table {
+  TextColumn get id => text()();
+  TextColumn get normalizedName => text()();
+  TextColumn get displayName => text()();
+  RealColumn get amount => real()();
+  TextColumn get unit => text()();
+  DateTimeColumn get boughtOn => dateTime()();
+  DateTimeColumn get freshUntil => dateTime().nullable()();
+  DateTimeColumn get usableUntil => dateTime()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DataClassName('BatchRow')
+class Batches extends Table {
+  TextColumn get id => text()();
+  TextColumn get recipeId => text()();
+  DateTimeColumn get prepDate => dateTime()();
+  DateTimeColumn get lastEdibleDate => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 /// Application SQLite database powered by Drift.
@@ -180,18 +255,49 @@ class GeneratorTemplatesTables extends Table {
     GeneratorSettingsTables,
     GeneratorDayProfilesTables,
     GeneratorTemplatesTables,
+    Staples,
+    ManualShoppingItems,
+    PerishableProfiles,
+    InventoryLots,
+    Batches,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
+          if (details.wasCreated) {
+            await into(perishableProfiles).insert(
+              PerishableProfilesCompanion.insert(
+                normalizedName: 'chleb',
+                displayName: 'Chléb',
+                defaultUsableDays: 6,
+                defaultFreshDays: Value(3),
+              ),
+            );
+            await into(perishableProfiles).insert(
+              PerishableProfilesCompanion.insert(
+                normalizedName: 'rohlik',
+                displayName: 'Rohlík',
+                defaultUsableDays: 3,
+                defaultFreshDays: Value(1),
+              ),
+            );
+            await into(perishableProfiles).insert(
+              PerishableProfilesCompanion.insert(
+                normalizedName: 'houska',
+                displayName: 'Houska',
+                defaultUsableDays: 3,
+                defaultFreshDays: Value(1),
+              ),
+            );
+          }
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -215,6 +321,49 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(generatorSettingsTables);
             await m.createTable(generatorDayProfilesTables);
             await m.createTable(generatorTemplatesTables);
+          }
+          if (from < 7) {
+            await m.createTable(staples);
+            await m.createTable(manualShoppingItems);
+            await m.createTable(perishableProfiles);
+            await m.createTable(inventoryLots);
+            await m.createTable(batches);
+            await m.addColumn(recipes, recipes.role);
+            await m.addColumn(recipes, recipes.standalone);
+            await m.addColumn(recipes, recipes.prepType);
+            await m.addColumn(recipes, recipes.shelfLifeDays);
+            await m.addColumn(recipes, recipes.mealsPerBatch);
+            await m.addColumn(ingredients, ingredients.needsFresh);
+            await m.addColumn(plannedMeals, plannedMeals.role);
+            await m.addColumn(plannedMeals, plannedMeals.batchId);
+            await m.addColumn(plannedMeals, plannedMeals.isLeftover);
+            await m.addColumn(generatorDayProfilesTables, generatorDayProfilesTables.lunchRolesJson);
+            await m.addColumn(generatorDayProfilesTables, generatorDayProfilesTables.dinnerRolesJson);
+
+            await into(perishableProfiles).insertOnConflictUpdate(
+              PerishableProfilesCompanion.insert(
+                normalizedName: 'chleb',
+                displayName: 'Chléb',
+                defaultUsableDays: 6,
+                defaultFreshDays: Value(3),
+              ),
+            );
+            await into(perishableProfiles).insertOnConflictUpdate(
+              PerishableProfilesCompanion.insert(
+                normalizedName: 'rohlik',
+                displayName: 'Rohlík',
+                defaultUsableDays: 3,
+                defaultFreshDays: Value(1),
+              ),
+            );
+            await into(perishableProfiles).insertOnConflictUpdate(
+              PerishableProfilesCompanion.insert(
+                normalizedName: 'houska',
+                displayName: 'Houska',
+                defaultUsableDays: 3,
+                defaultFreshDays: Value(1),
+              ),
+            );
           }
         },
       );

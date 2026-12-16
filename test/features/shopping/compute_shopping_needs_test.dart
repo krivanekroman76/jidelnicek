@@ -46,10 +46,13 @@ void main() {
       InventoryItem(id: 'inv1', name: 'Mléko', amount: 0.5, unit: IngredientUnit.l),
     ];
 
-    final lines = computeShoppingNeeds(
+    final result = computeShoppingNeeds(
       plannedMeals: meals,
       recipes: [recipeA, recipeB],
       inventory: inventory,
+      lots: const [],
+      perishableProfiles: const [],
+      staples: const [],
       shopSchedule: const ShopSchedule(),
       range: range,
       now: monday,
@@ -57,7 +60,7 @@ void main() {
       deductInventory: true,
     );
 
-    final milkLine = lines.firstWhere((l) => l.name.toLowerCase() == 'mléko');
+    final milkLine = result.needLines.firstWhere((l) => l.name.toLowerCase() == 'mléko');
     expect(milkLine.needed, 1000); // 500 ml + 500 ml
     expect(milkLine.inStock, 500);
     expect(milkLine.toBuy, 500);
@@ -82,17 +85,20 @@ void main() {
       recipeId: 'recipe_inc',
     );
 
-    final lines = computeShoppingNeeds(
+    final result = computeShoppingNeeds(
       plannedMeals: [meals[0], mealInc],
       recipes: [recipeA, recipeIncompatible],
       inventory: const [],
+      lots: const [],
+      perishableProfiles: const [],
+      staples: const [],
       shopSchedule: const ShopSchedule(),
       range: range,
       now: monday,
       mealTimes: const {},
     );
 
-    final appleLines = lines.where((l) => l.name.toLowerCase() == 'jablka').toList();
+    final appleLines = result.needLines.where((l) => l.name.toLowerCase() == 'jablka').toList();
     expect(appleLines.length, 2); // 2 pcs and 1 kg as separate lines
   });
 
@@ -103,17 +109,20 @@ void main() {
       closedDates: [ShopClosedDate(id: 'd1', date: wednesday, name: 'Svátek')],
     );
 
-    final lines = computeShoppingNeeds(
+    final result = computeShoppingNeeds(
       plannedMeals: [meals[1]], // Wednesday meal
       recipes: [recipeB],
       inventory: const [],
+      lots: const [],
+      perishableProfiles: const [],
+      staples: const [],
       shopSchedule: schedule,
       range: range,
       now: monday,
       mealTimes: const {},
     );
 
-    final milkLine = lines.first;
+    final milkLine = result.needLines.first;
     expect(milkLine.firstNeededDate, wednesday);
     expect(milkLine.buyByDate, tuesday); // Tuesday is the last open date on/before Wednesday
   });

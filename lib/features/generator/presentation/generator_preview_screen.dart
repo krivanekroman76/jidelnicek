@@ -9,6 +9,7 @@ import '../../../core/utils/id_generator.dart';
 import '../../planner/data/planner_providers.dart';
 import '../../planner/domain/meal_slot.dart';
 import '../../planner/domain/planned_meal.dart';
+import '../../recipes/domain/dish_role.dart';
 import '../../recipes/domain/recipe.dart';
 import '../../inventory/data/inventory_providers.dart';
 import '../../settings/data/meal_schedule_providers.dart';
@@ -18,6 +19,58 @@ import '../data/generator_settings_providers.dart';
 import '../domain/generator_service.dart';
 import '../domain/generator_settings.dart';
 import 'generator_dialog.dart';
+
+/// State container for generator preview passed via Riverpod provider to GoRouter.
+class GeneratorPreviewState {
+  const GeneratorPreviewState({
+    required this.result,
+    required this.requestParams,
+    required this.existingMeals,
+    required this.recipes,
+  });
+
+  final GenerationResult result;
+  final GenerationDialogResult requestParams;
+  final List<PlannedMeal> existingMeals;
+  final List<Recipe> recipes;
+}
+
+class GeneratorPreviewNotifier extends Notifier<GeneratorPreviewState?> {
+  @override
+  GeneratorPreviewState? build() => null;
+
+  void set(GeneratorPreviewState? state) => this.state = state;
+}
+
+final generatorPreviewStateProvider =
+    NotifierProvider<GeneratorPreviewNotifier, GeneratorPreviewState?>(
+  GeneratorPreviewNotifier.new,
+);
+
+/// Route wrapper screen for generator preview integrating with GoRouter.
+class GeneratorPreviewRouteScreen extends ConsumerWidget {
+  const GeneratorPreviewRouteScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final previewState = ref.watch(generatorPreviewStateProvider);
+    if (previewState == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.go('/planner');
+      });
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return GeneratorPreviewScreen(
+      initialResult: previewState.result,
+      requestParams: previewState.requestParams,
+      existingMeals: previewState.existingMeals,
+      recipes: previewState.recipes,
+    );
+  }
+}
 
 /// Preview screen displaying generated meal proposals before saving them.
 class GeneratorPreviewScreen extends ConsumerStatefulWidget {
@@ -43,8 +96,8 @@ class _GeneratorPreviewScreenState
     extends ConsumerState<GeneratorPreviewScreen> {
   late List<Proposal> proposals;
   late List<String> warnings;
-  final Set<(DateTime, MealSlot)> selectedCells = {};
-  final Map<(DateTime, MealSlot), Set<String>> rejectedByCell = {};
+  final Set<(DateTime, MealSlot, DishRole)> selectedCells = {};
+  final Map<(DateTime, MealSlot, DishRole), Set<String>> rejectedByCell = {};
 
   @override
   void initState() {
@@ -56,9 +109,10 @@ class _GeneratorPreviewScreenState
   Future<void> _rerollCell(
     DateTime date,
     MealSlot slot,
+    DishRole role,
     String? currentRecipeId,
   ) async {
-    final cellKey = (AppDateUtils.dateOnly(date), slot);
+    final cellKey = (AppDateUtils.dateOnly(date), slot, role);
     if (currentRecipeId != null) {
       rejectedByCell.putIfAbsent(cellKey, () => {}).add(currentRecipeId);
     }
@@ -94,7 +148,8 @@ class _GeneratorPreviewScreenState
         final index = proposals.indexWhere(
           (p) =>
               AppDateUtils.isSameDay(p.date, newProp.date) &&
-              p.slot == newProp.slot,
+              p.slot == newProp.slot &&
+              p.role == newProp.role,
         );
         if (index != -1) {
           proposals[index] = newProp;
@@ -111,7 +166,10 @@ class _GeneratorPreviewScreenState
 
     for (final cell in selectedCells) {
       final propIndex = proposals.indexWhere(
-        (p) => AppDateUtils.isSameDay(p.date, cell.$1) && p.slot == cell.$2,
+        (p) =>
+            AppDateUtils.isSameDay(p.date, cell.$1) &&
+            p.slot == cell.$2 &&
+            p.role == cell.$3,
       );
       if (propIndex != -1 && proposals[propIndex].recipeId != null) {
         rejectedByCell
@@ -151,7 +209,8 @@ class _GeneratorPreviewScreenState
         final index = proposals.indexWhere(
           (p) =>
               AppDateUtils.isSameDay(p.date, newProp.date) &&
-              p.slot == newProp.slot,
+              p.slot == newProp.slot &&
+              p.role == newProp.role,
         );
         if (index != -1) {
           proposals[index] = newProp;
@@ -167,7 +226,7 @@ class _GeneratorPreviewScreenState
   Future<void> _rerollAll() async {
     for (final prop in proposals) {
       if (prop.recipeId != null) {
-        final cellKey = (AppDateUtils.dateOnly(prop.date), prop.slot);
+        final cellKey = (AppDateUtils.dateOnly(prop.date), prop.slot, prop.role);
         rejectedByCell.putIfAbsent(cellKey, () => {}).add(prop.recipeId!);
       }
     }
@@ -206,20 +265,21 @@ class _GeneratorPreviewScreenState
 
   Future<void> _applyProposals(BuildContext context) async {
     final repo = ref.read(plannerRepositoryProvider);
-    final existingByCell = {
+    final existingByCellRole = {
       for (final m in widget.existingMeals)
-        (AppDateUtils.dateOnly(m.date), m.slot): m,
+        (AppDateUtils.dateOnly(m.date), m.slot, m.role): m,
     };
 
     for (final prop in proposals) {
       if (prop.recipeId == null && prop.reason == GenerationReason.none) continue;
-      final cellKey = (AppDateUtils.dateOnly(prop.date), prop.slot);
-      final existing = existingByCell[cellKey];
+      final cellKey = (AppDateUtils.dateOnly(prop.date), prop.slot, prop.role);
+      final existing = existingByCellRole[cellKey];
 
       final meal = PlannedMeal(
         id: existing?.id ?? IdGenerator.nextId(),
         date: prop.date,
         slot: prop.slot,
+        role: prop.role,
         recipeId: prop.recipeId,
         customTitle: existing?.customTitle,
         locked: existing?.locked ?? false,
@@ -232,7 +292,7 @@ class _GeneratorPreviewScreenState
     }
 
     if (context.mounted) {
-      context.pop(); // Close preview screen
+      context.go('/planner');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Jídelníček byl úspěšně vygenerován a uložen.'),
@@ -287,7 +347,7 @@ class _GeneratorPreviewScreenState
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => context.pop(),
+                  onPressed: () => context.go('/planner'),
                   child: const Text(AppStrings.cancel),
                 ),
               ),
@@ -354,7 +414,7 @@ class _GeneratorPreviewScreenState
                             () {
                               final prop = entry.value[i];
                               final cellKey =
-                                  (AppDateUtils.dateOnly(prop.date), prop.slot);
+                                  (AppDateUtils.dateOnly(prop.date), prop.slot, prop.role);
                               final isSelected = selectedCells.contains(cellKey);
                               final recipe = prop.recipeId != null
                                   ? recipeById[prop.recipeId!]
@@ -374,9 +434,9 @@ class _GeneratorPreviewScreenState
                                 title: Row(
                                   children: [
                                     SizedBox(
-                                      width: 110,
+                                      width: 130,
                                       child: Text(
-                                        prop.slot.label,
+                                        '${prop.slot.label} (${prop.role.label})',
                                         style: theme.textTheme.bodyMedium
                                             ?.copyWith(
                                           fontWeight: FontWeight.w500,
@@ -426,6 +486,7 @@ class _GeneratorPreviewScreenState
                                   onPressed: () => _rerollCell(
                                     prop.date,
                                     prop.slot,
+                                    prop.role,
                                     prop.recipeId,
                                   ),
                                 ),

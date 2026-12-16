@@ -4,25 +4,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/strings.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../planner/domain/meal_slot.dart';
+import '../../recipes/domain/dish_role.dart';
 import '../data/generator_settings_providers.dart';
 import '../domain/generator_settings.dart';
 
-/// Configuration result from the generation dialog.
+/// Configuration result from the generation dialog, carrying adjusted per-run settings.
 class GenerationDialogResult {
   const GenerationDialogResult({
     required this.startDate,
     required this.dayCount,
     required this.slotsToGenerate,
     required this.overwriteUnlocked,
+    required this.settings,
   });
 
   final DateTime startDate;
   final int dayCount;
   final Set<MealSlot> slotsToGenerate;
   final bool overwriteUnlocked;
+  final GeneratorSettings settings;
 }
 
-/// Dialog for setting up meal plan generation parameters.
+/// Dialog for setting up meal plan generation parameters with interactive day profile & composition overrides.
 class GeneratorDialog extends ConsumerStatefulWidget {
   const GeneratorDialog({super.key});
 
@@ -36,10 +39,35 @@ class _GeneratorDialogState extends ConsumerState<GeneratorDialog> {
   final Set<MealSlot> _selectedSlots = Set.from(MealSlot.values);
   bool _overwriteUnlocked = false;
 
+  GeneratorSettings? _customSettings;
+
   @override
   void initState() {
     super.initState();
     _startDate = AppDateUtils.dateOnly(DateTime.now()).add(const Duration(days: 1));
+  }
+
+  void _initSettingsIfNeeded(GeneratorSettings baseSettings) {
+    if (_customSettings == null) {
+      final profiles = <int, DayProfile>{};
+      for (var i = 1; i <= 7; i++) {
+        profiles[i] = baseSettings.getProfileForWeekday(i);
+      }
+      _customSettings = baseSettings.copyWith(dayProfiles: profiles);
+    }
+  }
+
+  void _updateProfile(int weekday, DayProfile Function(DayProfile p) updater) {
+    if (_customSettings == null) return;
+    final current = _customSettings!.getProfileForWeekday(weekday);
+    final updated = updater(current);
+
+    final profiles = Map<int, DayProfile>.from(_customSettings!.dayProfiles);
+    profiles[weekday] = updated;
+
+    setState(() {
+      _customSettings = _customSettings!.copyWith(dayProfiles: profiles);
+    });
   }
 
   @override
@@ -50,7 +78,7 @@ class _GeneratorDialogState extends ConsumerState<GeneratorDialog> {
     return AlertDialog(
       title: const Text(AppStrings.generateDialogTitle),
       content: SizedBox(
-        width: 480,
+        width: 520,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -115,42 +143,148 @@ class _GeneratorDialogState extends ConsumerState<GeneratorDialog> {
                 onChanged: (val) => setState(() => _overwriteUnlocked = val),
               ),
               const SizedBox(height: 16),
-              Text('Režimy dnů v týdnu:', style: theme.textTheme.titleSmall),
+              Text('Nastavení dnů v týdnu pro toto generování:', style: theme.textTheme.titleSmall),
               const SizedBox(height: 6),
               settingsAsync.when(
                 loading: () => const LinearProgressIndicator(),
                 error: (_, _) => const Text('Chyba načítání nastavení'),
-                data: (settings) => Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: theme.colorScheme.outlineVariant),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: 7,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final weekday = index + 1;
-                      final profile = settings.getProfileForWeekday(weekday);
-                      return ListTile(
-                        dense: true,
-                        title: Text(AppStrings.weekdayNames[index]),
-                        trailing: Text(
-                          switch (profile.mode) {
-                            DayMode.normal => AppStrings.modeNormal,
-                            DayMode.conservative => AppStrings.modeConservative,
-                            DayMode.experimental => AppStrings.modeExperimental,
-                          },
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.primary,
+                data: (baseSettings) {
+                  _initSettingsIfNeeded(baseSettings);
+                  final activeSettings = _customSettings!;
+
+                  return Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: theme.colorScheme.outlineVariant),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: 7,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final weekday = index + 1;
+                        final profile = activeSettings.getProfileForWeekday(weekday);
+
+                        return ExpansionTile(
+                          dense: true,
+                          title: Row(
+                            children: [
+                              Text(
+                                AppStrings.weekdayNames[index],
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              const Spacer(),
+                              DropdownButton<DayMode>(
+                                value: profile.mode,
+                                isDense: true,
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: DayMode.normal,
+                                    child: Text(AppStrings.modeNormal),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: DayMode.conservative,
+                                    child: Text(AppStrings.modeConservative),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: DayMode.experimental,
+                                    child: Text(AppStrings.modeExperimental),
+                                  ),
+                                ],
+                                onChanged: (mode) {
+                                  if (mode != null) {
+                                    _updateProfile(
+                                      weekday,
+                                      (p) => p.copyWith(mode: mode),
+                                    );
+                                  }
+                                },
+                              ),
+                            ],
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Složení oběda:',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: 6,
+                                    children: [
+                                      for (final role in DishRole.values)
+                                        FilterChip(
+                                          label: Text(role.label),
+                                          selected: profile.lunchRoles.contains(role),
+                                          onSelected: (selected) {
+                                            var updated = Set<DishRole>.from(profile.lunchRoles);
+                                            if (selected) {
+                                              updated.add(role);
+                                            } else {
+                                              updated.remove(role);
+                                            }
+                                            if (!updated.contains(DishRole.main) &&
+                                                !updated.contains(DishRole.soup)) {
+                                              updated.add(DishRole.main);
+                                            }
+                                            _updateProfile(
+                                              weekday,
+                                              (p) => p.copyWith(lunchRoles: updated),
+                                            );
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Složení večeře:',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: 6,
+                                    children: [
+                                      for (final role in DishRole.values)
+                                        FilterChip(
+                                          label: Text(role.label),
+                                          selected: profile.dinnerRoles.contains(role),
+                                          onSelected: (selected) {
+                                            var updated = Set<DishRole>.from(profile.dinnerRoles);
+                                            if (selected) {
+                                              updated.add(role);
+                                            } else {
+                                              updated.remove(role);
+                                            }
+                                            if (!updated.contains(DishRole.main) &&
+                                                !updated.contains(DishRole.soup)) {
+                                              updated.add(DishRole.main);
+                                            }
+                                            _updateProfile(
+                                              weekday,
+                                              (p) => p.copyWith(dinnerRoles: updated),
+                                            );
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -162,7 +296,7 @@ class _GeneratorDialogState extends ConsumerState<GeneratorDialog> {
           child: const Text(AppStrings.cancel),
         ),
         ElevatedButton(
-          onPressed: _selectedSlots.isEmpty
+          onPressed: _selectedSlots.isEmpty || _customSettings == null
               ? null
               : () => Navigator.of(context).pop(
                     GenerationDialogResult(
@@ -170,6 +304,7 @@ class _GeneratorDialogState extends ConsumerState<GeneratorDialog> {
                       dayCount: _dayCount,
                       slotsToGenerate: _selectedSlots,
                       overwriteUnlocked: _overwriteUnlocked,
+                      settings: _customSettings!,
                     ),
                   ),
           child: const Text(AppStrings.generateMealPlanButton),

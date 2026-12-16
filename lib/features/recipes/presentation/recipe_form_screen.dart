@@ -8,7 +8,9 @@ import '../../../core/utils/id_generator.dart';
 import '../../../core/utils/number_utils.dart';
 import '../../planner/domain/meal_slot.dart';
 import '../data/recipe_providers.dart';
+import '../domain/dish_role.dart';
 import '../domain/ingredient.dart';
+import '../domain/prep_type.dart';
 import '../domain/recipe.dart';
 import '../domain/recipe_step.dart';
 
@@ -19,6 +21,7 @@ class _IngredientRowDraft {
     String amount = '1',
     this.unit = IngredientUnit.g,
     String note = '',
+    this.needsFresh = false,
   })  : groupController = TextEditingController(text: group),
         nameController = TextEditingController(text: name),
         amountController = TextEditingController(text: amount),
@@ -29,6 +32,7 @@ class _IngredientRowDraft {
   final TextEditingController amountController;
   IngredientUnit unit;
   final TextEditingController noteController;
+  bool needsFresh;
 
   void dispose() {
     groupController.dispose();
@@ -80,6 +84,12 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
   final _cookMinutesController = TextEditingController(text: '0');
   final _tagsController = TextEditingController();
   final _sourceController = TextEditingController();
+  final _shelfLifeDaysController = TextEditingController(text: '');
+  final _mealsPerBatchController = TextEditingController(text: '1');
+
+  DishRole _selectedRole = DishRole.main;
+  bool _standalone = true;
+  PrepType _selectedPrepType = PrepType.cook;
 
   final Set<MealSlot> _selectedCourses = {};
   final List<_IngredientRowDraft> _ingredientDrafts = [];
@@ -117,6 +127,11 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
         _tagsController.text = recipe.tags.join(', ');
         _sourceController.text = recipe.source ?? '';
         _cooked = recipe.cooked;
+        _selectedRole = recipe.role;
+        _standalone = recipe.standalone;
+        _selectedPrepType = recipe.prepType;
+        _shelfLifeDaysController.text = recipe.shelfLifeDays?.toString() ?? '';
+        _mealsPerBatchController.text = recipe.mealsPerBatch.toString();
         _selectedCourses
           ..clear()
           ..addAll(recipe.courses);
@@ -129,6 +144,7 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
               amount: NumberUtils.formatAmount(ing.amount),
               unit: ing.unit,
               note: ing.note,
+              needsFresh: ing.needsFresh,
             ),
           );
         }
@@ -164,6 +180,8 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
     _cookMinutesController.dispose();
     _tagsController.dispose();
     _sourceController.dispose();
+    _shelfLifeDaysController.dispose();
+    _mealsPerBatchController.dispose();
     for (final draft in _ingredientDrafts) {
       draft.dispose();
     }
@@ -199,6 +217,15 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
     });
   }
 
+  String? _validateNonNegativeInt(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 0) {
+      return AppStrings.invalidNonNegativeInt;
+    }
+    return null;
+  }
+
   Future<void> _save() async {
     if (_isSaving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -218,14 +245,15 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
         final amount =
             NumberUtils.parseAmount(draft.amountController.text) ?? 0;
         final group = draft.groupController.text.trim();
-        final note = draft.noteController.text.trim();
+
         ingredients.add(
           Ingredient(
-            group: group.isEmpty ? null : group,
+            group: group.isNotEmpty ? group : null,
             name: name,
             amount: amount,
             unit: draft.unit,
-            note: note,
+            note: draft.noteController.text.trim(),
+            needsFresh: draft.needsFresh,
           ),
         );
       }
@@ -254,6 +282,11 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
         source: sourceText.isEmpty ? null : sourceText,
         cooked: _cooked,
         createdAt: _existingCreatedAt ?? DateTime.now(),
+        role: _selectedRole,
+        standalone: _standalone,
+        prepType: _selectedPrepType,
+        shelfLifeDays: int.tryParse(_shelfLifeDaysController.text.trim()),
+        mealsPerBatch: int.tryParse(_mealsPerBatchController.text.trim()) ?? 1,
       );
 
       await ref.read(recipeRepositoryProvider).saveRecipe(recipe);
@@ -302,6 +335,69 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
                       }
                       return null;
                     },
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<DishRole>(
+                          initialValue: _selectedRole,
+                          decoration: const InputDecoration(labelText: 'Role pokrmu'),
+                          items: [
+                            for (final r in DishRole.values)
+                              DropdownMenuItem(value: r, child: Text(r.label)),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) setState(() => _selectedRole = val);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<PrepType>(
+                          initialValue: _selectedPrepType,
+                          decoration: const InputDecoration(labelText: 'Způsob přípravy'),
+                          items: [
+                            for (final p in PrepType.values)
+                              DropdownMenuItem(value: p, child: Text(p.label)),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) setState(() => _selectedPrepType = val);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_selectedRole != DishRole.main)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Lze jíst samostatně jako hlavním chod'),
+                      value: _standalone,
+                      onChanged: (val) => setState(() => _standalone = val),
+                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _mealsPerBatchController,
+                          decoration: const InputDecoration(
+                            labelText: 'Počet jídel z přípravy',
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _shelfLifeDaysController,
+                          decoration: const InputDecoration(
+                            labelText: 'Vydrží (dny)',
+                          ),
+                          keyboardType: TextInputType.number,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -424,6 +520,9 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
                       onUnitChanged: (unit) {
                         setState(() => _ingredientDrafts[i].unit = unit);
                       },
+                      onFreshChanged: (fresh) {
+                        setState(() => _ingredientDrafts[i].needsFresh = fresh);
+                      },
                       onDelete: () => _removeIngredientRow(i),
                     ),
                     const SizedBox(height: 8),
@@ -452,27 +551,10 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: _isSaving ? null : _save,
-                    icon: const Icon(Icons.save_outlined),
-                    label: const Text(AppStrings.save),
-                  ),
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
     );
-  }
-
-  String? _validateNonNegativeInt(String? value) {
-    final text = value?.trim() ?? '';
-    if (text.isEmpty) return null;
-    final parsed = int.tryParse(text);
-    if (parsed == null || parsed < 0) {
-      return AppStrings.invalidNonNegativeInt;
-    }
-    return null;
   }
 }
 
@@ -480,11 +562,13 @@ class _IngredientDraftCard extends StatelessWidget {
   const _IngredientDraftCard({
     required this.draft,
     required this.onUnitChanged,
+    required this.onFreshChanged,
     required this.onDelete,
   });
 
   final _IngredientRowDraft draft;
   final ValueChanged<IngredientUnit> onUnitChanged;
+  final ValueChanged<bool> onFreshChanged;
   final VoidCallback onDelete;
 
   @override
@@ -495,7 +579,6 @@ class _IngredientDraftCard extends StatelessWidget {
         child: Column(
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   flex: 3,
@@ -505,17 +588,6 @@ class _IngredientDraftCard extends StatelessWidget {
                       labelText: AppStrings.ingredientNameLabel,
                     ),
                     textCapitalization: TextCapitalization.sentences,
-                    validator: (value) {
-                      final hasAmount =
-                          draft.amountController.text.trim().isNotEmpty;
-                      final hasName =
-                          value != null && value.trim().isNotEmpty;
-                      if (!hasName && hasAmount) {
-                        // Only require name if user entered other data or leave blank to skip.
-                        return null;
-                      }
-                      return null;
-                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -528,16 +600,6 @@ class _IngredientDraftCard extends StatelessWidget {
                     ),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    validator: (value) {
-                      if (draft.nameController.text.trim().isEmpty) {
-                        return null;
-                      }
-                      final parsed = NumberUtils.parseAmount(value ?? '');
-                      if (parsed == null || parsed < 0) {
-                        return AppStrings.ingredientAmountInvalid;
-                      }
-                      return null;
-                    },
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -587,6 +649,12 @@ class _IngredientDraftCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  label: const Text('Jen čerstvé'),
+                  selected: draft.needsFresh,
+                  onSelected: onFreshChanged,
+                ),
               ],
             ),
           ],
@@ -615,13 +683,21 @@ class _StepDraftCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            CircleAvatar(
+              radius: 12,
+              child: Text(
+                '${index + 1}',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 children: [
                   TextFormField(
                     controller: draft.textController,
-                    decoration: InputDecoration(
-                      labelText: AppStrings.stepNumberLabel(index + 1),
+                    decoration: const InputDecoration(
+                      labelText: AppStrings.recipeStepTextLabel,
                     ),
                     maxLines: 2,
                     textCapitalization: TextCapitalization.sentences,
@@ -633,15 +709,6 @@ class _StepDraftCard extends StatelessWidget {
                       labelText: AppStrings.stepTimerLabel,
                     ),
                     keyboardType: TextInputType.number,
-                    validator: (value) {
-                      final trimmed = value?.trim() ?? '';
-                      if (trimmed.isEmpty) return null;
-                      final parsed = int.tryParse(trimmed);
-                      if (parsed == null || parsed < 0) {
-                        return AppStrings.invalidNonNegativeInt;
-                      }
-                      return null;
-                    },
                   ),
                 ],
               ),

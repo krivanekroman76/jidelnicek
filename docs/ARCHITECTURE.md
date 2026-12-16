@@ -26,32 +26,33 @@ lib/
 
 ## Naming Conventions
 * **Files**: `snake_case` (e.g., `drift_generator_settings_repository.dart`, `generator_preview_screen.dart`).
-* **Classes**: `PascalCase` (e.g., `GeneratorSettingsRepository`, `GeneratorService`).
-* **Drift Tables**: `PascalCase` plural (e.g., `GeneratorSettingsTables`, `GeneratorDayProfilesTables`) annotated with `@DataClassName('...')`.
-* **Riverpod Providers**: `camelCase` ending with `Provider` (e.g., `generatorSettingsRepositoryProvider`, `generatorSettingsStreamProvider`).
+* **Classes**: `PascalCase` (e.g., `GeneratorSettingsRepository`, `GeneratorService`, `StockLedger`).
+* **Drift Tables**: `PascalCase` plural (e.g., `Staples`, `InventoryLots`, `Batches`) annotated with `@DataClassName('...')`.
+* **Riverpod Providers**: `camelCase` ending with `Provider` (e.g., `staplesStreamProvider`, `inventoryLotsStreamProvider`).
 * **UI Strings**: `camelCase` static constants or method generators in `AppStrings` (`lib/core/strings.dart`).
 
 ---
 
 ## Data & Persistence (Drift)
 * Repositories define `abstract interface class` contracts in `domain/` and Drift implementations in `data/`.
-* `AppDatabase` in `lib/core/database/app_database.dart` holds all Drift tables and manages `schemaVersion` (currently `6`).
-* **Migrations**: Schema upgrades use `MigrationStrategy.onUpgrade` with incremental table/column creation. Existing user data and tables are never dropped.
+* `AppDatabase` in `lib/core/database/app_database.dart` holds all Drift tables and manages `schemaVersion` (currently `7`).
+* **Migrations**: Schema upgrades use `MigrationStrategy.onUpgrade` with incremental table/column creation and seeding of perishable profiles (`Chléb`, `Rohlík`, `Houska`). Existing user data and tables are never dropped.
 
 ---
 
 ## Business Logic & State Management
-* Business logic resides in pure Dart functions and domain services (e.g., `generateMealPlan`, `computeShoppingNeeds`, `isMealPast`), tested via unit tests in `test/`.
+* Business logic resides in pure Dart functions and domain services (`generateMealPlan`, `computeShoppingNeeds`, `StockLedger`, `computePairingPenalty`), tested via unit tests in `test/`.
 * Current time is provided via `nowProvider` (`DateTime.now()`). Randomness is passed as an injectable `Random` instance for determinism in tests.
 * Date-only values are normalized using `AppDateUtils.dateOnly(date)`.
 * Locale formatting uses Czech (`cs`) via `intl`.
 
 ---
 
-## UI & Theme Conventions
-* Screens extend `ConsumerWidget` or `ConsumerStatefulWidget`.
-* Colors are derived from `Theme.of(context).colorScheme` (`surfaceContainer`, `tertiaryContainer`, `errorContainer`, etc.) to support both light and dark themes cleanly. No hardcoded hex color codes in widgets.
-* All user-facing text is placed in `AppStrings` in `lib/core/strings.dart`. Code comments, identifiers, and logs are in English.
+## Key Feature Modules
+1. **Staples & Manual Items**: Pantry staples tracked by status (`inStock`, `runningLow`, `out`) and manual shopping items checked out to inventory or staples.
+2. **Dish Roles & Composition**: Multi-role planner cells (Starter, Soup, Main, Dessert) with configurable lunch/dinner composition and pairing penalties.
+3. **Perishable Lots & StockLedger**: Pure `StockLedger` managing inventory lots with FIFO consumption by `usableUntil` and freshness rules (`freshUntil`, `needsFresh`).
+4. **Batches & Leftovers**: Recipes with `mealsPerBatch > 1`, baking days, and automatic leftover pre-assignment.
 
 ---
 

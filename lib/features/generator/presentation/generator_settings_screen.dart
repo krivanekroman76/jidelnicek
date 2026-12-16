@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/strings.dart';
 import '../../planner/domain/meal_slot.dart';
 import '../../recipes/data/recipe_providers.dart';
+import '../../recipes/domain/dish_role.dart';
 import '../../recipes/domain/recipe.dart';
 import '../data/generator_settings_providers.dart';
 import '../domain/generator_settings.dart';
@@ -166,11 +167,11 @@ class _WeekdayProfileCard extends ConsumerWidget {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
+                onPressed: () => Navigator.of(context).pop(false),
                 child: const Text(AppStrings.cancel),
               ),
               ElevatedButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
+                onPressed: () => Navigator.of(context).pop(true),
                 child: const Text(AppStrings.save),
               ),
             ],
@@ -184,6 +185,29 @@ class _WeekdayProfileCard extends ConsumerWidget {
     await ref
         .read(generatorSettingsRepositoryProvider)
         .setTemplatePool(weekday, slot, selectedIds.toList());
+  }
+
+  void _updateRoles(
+    WidgetRef ref, {
+    Set<DishRole>? lunchRoles,
+    Set<DishRole>? dinnerRoles,
+  }) {
+    var lRoles = lunchRoles ?? profile.lunchRoles;
+    var dRoles = dinnerRoles ?? profile.dinnerRoles;
+
+    if (!lRoles.contains(DishRole.main) && !lRoles.contains(DishRole.soup)) {
+      lRoles = {...lRoles, DishRole.main};
+    }
+    if (!dRoles.contains(DishRole.main) && !dRoles.contains(DishRole.soup)) {
+      dRoles = {...dRoles, DishRole.main};
+    }
+
+    ref.read(generatorSettingsRepositoryProvider).saveDayProfile(
+          profile.copyWith(
+            lunchRoles: lRoles,
+            dinnerRoles: dRoles,
+          ),
+        );
   }
 
   @override
@@ -230,6 +254,50 @@ class _WeekdayProfileCard extends ConsumerWidget {
                     }
                   },
                 ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('Složení oběda:', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final role in DishRole.values)
+                  FilterChip(
+                    label: Text(role.label),
+                    selected: profile.lunchRoles.contains(role),
+                    onSelected: (selected) {
+                      final updated = Set<DishRole>.from(profile.lunchRoles);
+                      if (selected) {
+                        updated.add(role);
+                      } else {
+                        updated.remove(role);
+                      }
+                      _updateRoles(ref, lunchRoles: updated);
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text('Složení večeře:', style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final role in DishRole.values)
+                  FilterChip(
+                    label: Text(role.label),
+                    selected: profile.dinnerRoles.contains(role),
+                    onSelected: (selected) {
+                      final updated = Set<DishRole>.from(profile.dinnerRoles);
+                      if (selected) {
+                        updated.add(role);
+                      } else {
+                        updated.remove(role);
+                      }
+                      _updateRoles(ref, dinnerRoles: updated);
+                    },
+                  ),
               ],
             ),
             if (profile.mode == DayMode.conservative) ...[

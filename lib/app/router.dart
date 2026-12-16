@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/family/presentation/family_screen.dart';
 import '../features/generator/presentation/generator_settings_screen.dart';
+import '../features/generator/presentation/generator_preview_screen.dart';
 import '../features/inventory/presentation/inventory_screen.dart';
 import '../features/planner/presentation/planner_screen.dart';
 import '../features/recipes/presentation/recipe_detail_screen.dart';
@@ -38,6 +39,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => const NoTransitionPage(
               child: PlannerScreen(),
             ),
+            routes: [
+              GoRoute(
+                path: 'preview',
+                builder: (context, state) => const GeneratorPreviewRouteScreen(),
+              ),
+            ],
           ),
           GoRoute(
             path: '/recipes',

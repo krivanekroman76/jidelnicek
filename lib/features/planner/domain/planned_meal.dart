@@ -2,9 +2,10 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/constants.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../recipes/domain/dish_role.dart';
 import 'meal_slot.dart';
 
-/// Immutable domain model representing a single meal assigned to a date and slot.
+/// Immutable domain model representing a single meal assigned to a date, slot, and dish role.
 @immutable
 class PlannedMeal {
   PlannedMeal({
@@ -19,6 +20,9 @@ class PlannedMeal {
     this.turnedOutWell = false,
     this.outcomeMarkedAt,
     this.ingredientsDeductedAt,
+    this.role = DishRole.main,
+    this.batchId,
+    this.isLeftover = false,
   }) : date = AppDateUtils.dateOnly(date);
 
   final String id;
@@ -32,6 +36,9 @@ class PlannedMeal {
   final bool turnedOutWell;
   final DateTime? outcomeMarkedAt;
   final DateTime? ingredientsDeductedAt;
+  final DishRole role;
+  final String? batchId;
+  final bool isLeftover;
 
   PlannedMeal copyWith({
     String? id,
@@ -49,6 +56,10 @@ class PlannedMeal {
     bool clearOutcomeMarkedAt = false,
     DateTime? ingredientsDeductedAt,
     bool clearIngredientsDeductedAt = false,
+    DishRole? role,
+    String? batchId,
+    bool clearBatchId = false,
+    bool? isLeftover,
   }) {
     return PlannedMeal(
       id: id ?? this.id,
@@ -66,6 +77,9 @@ class PlannedMeal {
       ingredientsDeductedAt: clearIngredientsDeductedAt
           ? null
           : (ingredientsDeductedAt ?? this.ingredientsDeductedAt),
+      role: role ?? this.role,
+      batchId: clearBatchId ? null : (batchId ?? this.batchId),
+      isLeftover: isLeftover ?? this.isLeftover,
     );
   }
 
@@ -82,6 +96,9 @@ class PlannedMeal {
       'turnedOutWell': turnedOutWell,
       'outcomeMarkedAt': outcomeMarkedAt?.toIso8601String(),
       'ingredientsDeductedAt': ingredientsDeductedAt?.toIso8601String(),
+      'role': role.toJson(),
+      'batchId': batchId,
+      'isLeftover': isLeftover,
     };
   }
 
@@ -106,6 +123,9 @@ class PlannedMeal {
       ingredientsDeductedAt: json['ingredientsDeductedAt'] != null
           ? DateTime.parse(json['ingredientsDeductedAt'] as String)
           : null,
+      role: DishRole.fromJson(json['role'] as String?),
+      batchId: json['batchId'] as String?,
+      isLeftover: json['isLeftover'] as bool? ?? false,
     );
   }
 
@@ -123,7 +143,10 @@ class PlannedMeal {
         other.servings == servings &&
         other.turnedOutWell == turnedOutWell &&
         other.outcomeMarkedAt == outcomeMarkedAt &&
-        other.ingredientsDeductedAt == ingredientsDeductedAt;
+        other.ingredientsDeductedAt == ingredientsDeductedAt &&
+        other.role == role &&
+        other.batchId == batchId &&
+        other.isLeftover == isLeftover;
   }
 
   @override
@@ -139,5 +162,8 @@ class PlannedMeal {
         turnedOutWell,
         outcomeMarkedAt,
         ingredientsDeductedAt,
+        role,
+        batchId,
+        isLeftover,
       );
 }

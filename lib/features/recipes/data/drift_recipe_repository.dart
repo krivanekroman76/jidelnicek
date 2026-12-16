@@ -4,7 +4,9 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../planner/domain/meal_slot.dart';
+import '../domain/dish_role.dart';
 import '../domain/ingredient.dart';
+import '../domain/prep_type.dart';
 import '../domain/recipe.dart';
 import '../domain/recipe_repository.dart';
 import '../domain/recipe_step.dart';
@@ -67,6 +69,11 @@ class DriftRecipeRepository implements RecipeRepository {
               source: Value(recipe.source),
               cooked: Value(recipe.cooked),
               createdAt: Value(recipe.createdAt),
+              role: Value(recipe.role.toJson()),
+              standalone: Value(recipe.standalone),
+              prepType: Value(recipe.prepType.toJson()),
+              shelfLifeDays: Value(recipe.shelfLifeDays),
+              mealsPerBatch: Value(recipe.mealsPerBatch),
             ),
           );
 
@@ -85,6 +92,7 @@ class DriftRecipeRepository implements RecipeRepository {
                 amount: ingredient.amount,
                 unit: ingredient.unit.toJson(),
                 note: Value(ingredient.note),
+                needsFresh: Value(ingredient.needsFresh),
               ),
             );
       }
@@ -203,6 +211,11 @@ class DriftRecipeRepository implements RecipeRepository {
       source: row.source,
       cooked: row.cooked,
       createdAt: row.createdAt,
+      role: DishRole.fromJson(row.role),
+      standalone: row.standalone,
+      prepType: PrepType.fromJson(row.prepType),
+      shelfLifeDays: row.shelfLifeDays,
+      mealsPerBatch: row.mealsPerBatch,
     );
   }
 
@@ -213,6 +226,7 @@ class DriftRecipeRepository implements RecipeRepository {
       amount: row.amount,
       unit: IngredientUnit.fromJson(row.unit),
       note: row.note,
+      needsFresh: row.needsFresh,
     );
   }
 

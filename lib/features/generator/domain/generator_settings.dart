@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../planner/domain/meal_slot.dart';
+import '../../recipes/domain/dish_role.dart';
 
 /// Operating mode for generating meals on a specific weekday.
 enum DayMode {
@@ -24,21 +25,29 @@ class DayProfile {
     required this.weekday,
     this.mode = DayMode.normal,
     this.templatePools = const {},
+    this.lunchRoles = const {DishRole.main},
+    this.dinnerRoles = const {DishRole.main},
   });
 
   final int weekday;
   final DayMode mode;
   final Map<MealSlot, List<String>> templatePools;
+  final Set<DishRole> lunchRoles;
+  final Set<DishRole> dinnerRoles;
 
   DayProfile copyWith({
     int? weekday,
     DayMode? mode,
     Map<MealSlot, List<String>>? templatePools,
+    Set<DishRole>? lunchRoles,
+    Set<DishRole>? dinnerRoles,
   }) {
     return DayProfile(
       weekday: weekday ?? this.weekday,
       mode: mode ?? this.mode,
       templatePools: templatePools ?? this.templatePools,
+      lunchRoles: lunchRoles ?? this.lunchRoles,
+      dinnerRoles: dinnerRoles ?? this.dinnerRoles,
     );
   }
 
@@ -48,7 +57,9 @@ class DayProfile {
     return other is DayProfile &&
         other.weekday == weekday &&
         other.mode == mode &&
-        mapEquals(other.templatePools, templatePools);
+        mapEquals(other.templatePools, templatePools) &&
+        setEquals(other.lunchRoles, lunchRoles) &&
+        setEquals(other.dinnerRoles, dinnerRoles);
   }
 
   @override
@@ -56,6 +67,8 @@ class DayProfile {
         weekday,
         mode,
         Object.hashAll(templatePools.entries),
+        Object.hashAllUnordered(lunchRoles),
+        Object.hashAllUnordered(dinnerRoles),
       );
 }
 
@@ -65,10 +78,12 @@ class GeneratorSettings {
   const GeneratorSettings({
     this.repetitionWindowDays = 14,
     this.dayProfiles = const {},
+    this.bakingWeekdays = const {6, 7},
   });
 
   final int repetitionWindowDays;
   final Map<int, DayProfile> dayProfiles;
+  final Set<int> bakingWeekdays;
 
   DayProfile getProfileForWeekday(int weekday) {
     return dayProfiles[weekday] ?? DayProfile(weekday: weekday);
@@ -77,10 +92,12 @@ class GeneratorSettings {
   GeneratorSettings copyWith({
     int? repetitionWindowDays,
     Map<int, DayProfile>? dayProfiles,
+    Set<int>? bakingWeekdays,
   }) {
     return GeneratorSettings(
       repetitionWindowDays: repetitionWindowDays ?? this.repetitionWindowDays,
       dayProfiles: dayProfiles ?? this.dayProfiles,
+      bakingWeekdays: bakingWeekdays ?? this.bakingWeekdays,
     );
   }
 
@@ -89,12 +106,14 @@ class GeneratorSettings {
     if (identical(this, other)) return true;
     return other is GeneratorSettings &&
         other.repetitionWindowDays == repetitionWindowDays &&
-        mapEquals(other.dayProfiles, dayProfiles);
+        mapEquals(other.dayProfiles, dayProfiles) &&
+        setEquals(other.bakingWeekdays, bakingWeekdays);
   }
 
   @override
   int get hashCode => Object.hash(
         repetitionWindowDays,
         Object.hashAll(dayProfiles.entries),
+        Object.hashAllUnordered(bakingWeekdays),
       );
 }

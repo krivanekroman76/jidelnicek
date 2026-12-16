@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import '../../../core/constants.dart';
 import '../../../core/strings.dart';
 import '../../../core/utils/id_generator.dart';
 import '../../../core/utils/unit_converter.dart';
@@ -31,11 +30,14 @@ class RecipeImportPreview {
 
 /// Domain service for serializing recipes to JSON and processing imports.
 abstract final class RecipeTransferService {
+  /// Current supported format version for exported recipe JSON files.
+  static const int exportFormatVersion = 2;
+
   /// Serializes [recipes] into the standard JSON export format string.
   static String exportRecipesToJson(List<Recipe> recipes) {
     final payload = {
       'format': 'jidelnicek.recipes',
-      'formatVersion': 1,
+      'formatVersion': exportFormatVersion,
       'exportedAt': DateTime.now().toIso8601String(),
       'recipes': recipes.map((r) => r.toJson()).toList(),
     };
@@ -66,7 +68,7 @@ abstract final class RecipeTransferService {
     }
 
     final version = (data['formatVersion'] as num?)?.toInt() ?? 1;
-    if (version > AppConstants.currentModelSchemaVersion) {
+    if (version > exportFormatVersion) {
       throw FormatException(AppStrings.importUnsupportedVersion);
     }
 
@@ -140,7 +142,9 @@ abstract final class RecipeTransferService {
         if (policy == ImportPolicy.skip) {
           continue;
         } else if (policy == ImportPolicy.overwrite) {
-          result.removeWhere((r) => r.id == match.id || UnitConverter.normalizeName(r.title) == normTitle);
+          result.removeWhere(
+            (r) => r.id == match.id || UnitConverter.normalizeName(r.title) == normTitle,
+          );
           result.add(recipe);
         } else if (policy == ImportPolicy.importAsCopy) {
           result.add(recipe.copyWith(id: IdGenerator.nextId()));
