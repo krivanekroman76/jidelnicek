@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/presentation/account_screen.dart';
 import '../features/family/presentation/family_screen.dart';
 import '../features/generator/presentation/generator_settings_screen.dart';
 import '../features/generator/presentation/generator_preview_screen.dart';
@@ -9,6 +10,7 @@ import '../features/inventory/presentation/inventory_screen.dart';
 import '../features/planner/presentation/planner_screen.dart';
 import '../features/recipes/presentation/recipe_detail_screen.dart';
 import '../features/recipes/presentation/recipe_form_screen.dart';
+import '../features/recipes/presentation/recipes_export_screen.dart';
 import '../features/recipes/presentation/recipes_list_screen.dart';
 import '../features/settings/presentation/meal_times_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
@@ -53,6 +55,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
             routes: [
               GoRoute(
+                path: 'export',
+                builder: (context, state) => const RecipesExportScreen(),
+              ),
+              GoRoute(
                 path: 'new',
                 builder: (context, state) => const RecipeFormScreen(),
               ),
@@ -92,6 +98,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               child: SettingsScreen(),
             ),
             routes: [
+              GoRoute(
+                path: 'account',
+                builder: (context, state) => const AccountScreen(),
+              ),
               GoRoute(
                 path: 'generator',
                 builder: (context, state) => const GeneratorSettingsScreen(),

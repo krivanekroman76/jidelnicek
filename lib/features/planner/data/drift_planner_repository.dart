@@ -2,8 +2,8 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/date_utils.dart';
-import '../../recipes/domain/dish_role.dart';
 import '../domain/meal_slot.dart';
+import '../../recipes/domain/dish_role.dart';
 import '../domain/planned_meal.dart';
 import '../domain/planner_repository.dart';
 
@@ -26,6 +26,13 @@ class DriftPlannerRepository implements PlannerRepository {
   }
 
   @override
+  Stream<List<PlannedMeal>> watchAllMeals() {
+    final query = _db.select(_db.plannedMeals)
+      ..orderBy([(t) => OrderingTerm.asc(t.date)]);
+    return query.watch().map((rows) => rows.map(_mapMeal).toList());
+  }
+
+  @override
   Future<List<PlannedMeal>> getMealsInRange(DateTime start, DateTime end) async {
     final startStr = AppDateUtils.toStorageDate(start);
     final endStr = AppDateUtils.toStorageDate(end);
@@ -39,12 +46,22 @@ class DriftPlannerRepository implements PlannerRepository {
   }
 
   @override
+  Future<List<PlannedMeal>> getAllMeals() async {
+    final query = _db.select(_db.plannedMeals)
+      ..orderBy([(t) => OrderingTerm.asc(t.date)]);
+    final rows = await query.get();
+    return rows.map(_mapMeal).toList();
+  }
+
+  @override
   Future<void> saveMeal(PlannedMeal meal) async {
+    final dateStr = AppDateUtils.toStorageDate(meal.date);
+
     await _db.into(_db.plannedMeals).insertOnConflictUpdate(
           PlannedMealsCompanion(
             id: Value(meal.id),
             schemaVersion: Value(meal.schemaVersion),
-            date: Value(AppDateUtils.toStorageDate(meal.date)),
+            date: Value(dateStr),
             slot: Value(meal.slot.toJson()),
             recipeId: Value(meal.recipeId),
             customTitle: Value(meal.customTitle),
@@ -86,11 +103,12 @@ class DriftPlannerRepository implements PlannerRepository {
   }
 
   @override
-  Future<void> setIngredientsDeductedAt(String id, DateTime deductedAt) async {
+  Future<void> setIngredientsDeductedAt(
+    String id,
+    DateTime deductedAt,
+  ) async {
     await (_db.update(_db.plannedMeals)..where((t) => t.id.equals(id))).write(
-      PlannedMealsCompanion(
-        ingredientsDeductedAt: Value(deductedAt),
-      ),
+      PlannedMealsCompanion(ingredientsDeductedAt: Value(deductedAt)),
     );
   }
 

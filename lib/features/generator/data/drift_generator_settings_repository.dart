@@ -15,6 +15,7 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
   final AppDatabase _db;
 
   static const String _bakingWeekdaysKey = 'generator_baking_weekdays';
+  static const String _minRatingThresholdKey = 'generator_min_rating_threshold';
 
   @override
   Stream<GeneratorSettings> watchSettings() {
@@ -66,6 +67,13 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
             .toSet()
         : const {6, 7};
 
+    final thresholdRow = await (_db.select(_db.appSettings)
+          ..where((t) => t.key.equals(_minRatingThresholdKey)))
+        .getSingleOrNull();
+    final minThreshold = thresholdRow != null
+        ? int.tryParse(thresholdRow.value) ?? 0
+        : 0;
+
     final profileRows = await _db.select(_db.generatorDayProfilesTables).get();
     final templateRows = await _db.select(_db.generatorTemplatesTables).get();
 
@@ -107,6 +115,7 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
       repetitionWindowDays: windowDays,
       dayProfiles: dayProfiles,
       bakingWeekdays: bakingWeekdays,
+      minRatingThreshold: minThreshold,
     );
   }
 
@@ -125,6 +134,15 @@ class DriftGeneratorSettingsRepository implements GeneratorSettingsRepository {
           AppSettingsCompanion(
             key: Value(_bakingWeekdaysKey),
             value: Value(jsonEncode(weekdays.toList())),
+          ),
+        );
+  }
+
+  Future<void> setMinRatingThreshold(int threshold) async {
+    await _db.into(_db.appSettings).insertOnConflictUpdate(
+          AppSettingsCompanion(
+            key: Value(_minRatingThresholdKey),
+            value: Value(threshold.toString()),
           ),
         );
   }

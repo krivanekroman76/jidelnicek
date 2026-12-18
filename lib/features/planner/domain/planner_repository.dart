@@ -5,8 +5,14 @@ abstract interface class PlannerRepository {
   /// Emits planned meals whose date falls within `[start, end]` inclusive.
   Stream<List<PlannedMeal>> watchMealsInRange(DateTime start, DateTime end);
 
+  /// Emits all planned meals.
+  Stream<List<PlannedMeal>> watchAllMeals();
+
   /// Fetches planned meals whose date falls within `[start, end]` inclusive.
   Future<List<PlannedMeal>> getMealsInRange(DateTime start, DateTime end);
+
+  /// Fetches all planned meals.
+  Future<List<PlannedMeal>> getAllMeals();
 
   /// Inserts or updates a planned meal entry.
   Future<void> saveMeal(PlannedMeal meal);

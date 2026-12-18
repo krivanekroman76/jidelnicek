@@ -247,7 +247,21 @@ abstract final class AppStrings {
   static const String regenerateSelected = 'Přegenerovat vybrané';
   static const String rerollAction = 'Přegenerovat';
 
-  // Dish Roles & Prep Types
+  // Auth & Account
+  static const String authCancelled = 'Přihlášení bylo zrušeno.';
+  static const String authNetworkError = 'Chyba sítě při přihlašování.';
+  static const String authUnsupportedPlatform =
+      'Přihlášení přes Google není na této platformě podporováno.';
+  static String authMissingDesktopConfig(String idKey, String secretKey) =>
+      'Chybí konfigurace pro přihlášení na desktopu (definice: $idKey, $secretKey).';
+  static const String authFailed = 'Přihlášení se nezdařilo.';
+  static const String accountTitle = 'Účet';
+  static const String accountUnavailable =
+      'Služba Firebase není k dispozici. Aplikace funguje v lokálním režimu.';
+  static const String accountSignedOutNote =
+      'Aplikace funguje plně bez účtu. Účet je potřeba pouze pro rodinné sdílení a veřejné hodnocení.';
+  static const String signInWithGoogle = 'Přihlásit se přes Google';
+  static const String signOut = 'Odhlásit se';
   static const String roleStarter = 'Předkrm';
   static const String roleSoup = 'Polévka';
   static const String roleMain = 'Hlavní chod';

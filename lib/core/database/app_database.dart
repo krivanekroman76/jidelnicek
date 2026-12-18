@@ -239,6 +239,20 @@ class Batches extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+@DataClassName('MealRatingRow')
+class MealRatings extends Table {
+  TextColumn get id => text()();
+  TextColumn get plannedMealId => text()();
+  TextColumn get recipeId => text()();
+  TextColumn get raterId => text().nullable()();
+  IntColumn get stars => integer()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  DateTimeColumn get ratedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Application SQLite database powered by Drift.
 @DriftDatabase(
   tables: [
@@ -260,13 +274,14 @@ class Batches extends Table {
     PerishableProfiles,
     InventoryLots,
     Batches,
+    MealRatings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -364,6 +379,9 @@ class AppDatabase extends _$AppDatabase {
                 defaultFreshDays: Value(1),
               ),
             );
+          }
+          if (from < 8) {
+            await m.createTable(mealRatings);
           }
         },
       );

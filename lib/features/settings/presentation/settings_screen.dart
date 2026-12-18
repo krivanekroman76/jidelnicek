@@ -6,7 +6,7 @@ import '../../../core/strings.dart';
 import '../data/settings_providers.dart';
 import '../domain/settings_repository.dart';
 
-/// Application settings screen with navigation to shop schedule, meal times, inventory deduction, and family page.
+/// Application settings screen with navigation to account, shop schedule, meal times, inventory deduction, and family page.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -78,6 +78,15 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.account_circle_outlined),
+              title: const Text(AppStrings.accountTitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/settings/account'),
+            ),
+          ),
+          const SizedBox(height: 12),
           Card(
             child: ListTile(
               leading: const Icon(Icons.auto_awesome_outlined),

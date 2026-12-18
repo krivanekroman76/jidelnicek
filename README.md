@@ -23,15 +23,38 @@ A modern meal planning, recipe management, and smart shopping application built 
   - Pantry inventory tracking with counted items, perishable lots (`usableUntil`, `freshUntil`), and staple supplies (*In stock, Running low, Out*).
   - Smart shopping list that excludes staples from quantity calculations, groups running-low/out staples, handles manual shopping items, and scales ingredients by meal servings.
 - **Recipe Export & Import**:
-  - Export recipes into standard JSON format (formatVersion 2).
+  - Export single recipes as JSON or PDF from detail view.
+  - Multi-select batch export (`/recipes/export`) supporting JSON and PDF formats.
   - Import recipes with validation, duplicate detection, and resolution policies.
+- **Firebase Authentication & Firestore**:
+  - Google Sign-In across Web, Android, iOS, and Windows Desktop.
+  - Account screen (`/settings/account`) and minimal user profiles (`users/{uid}`).
+  - Local-first fallback when offline or unconfigured.
 
 ---
 
-## Planned Features
+## Firebase Setup & Configuration
 
-- **Firebase Sign-in with Google**: Cloud authentication and synchronization across devices.
-- **Family Sharing**: Real-time collaborative meal planning and shopping lists with family members.
+1. **Console Configuration**:
+   - Project ID: `jidelnicek-f96c3`.
+   - Enable Google Sign-In in Firebase Authentication.
+   - Create Firestore database in production mode (`eur3` or `europe-west3`).
+   - Register Android (with SHA-1/SHA-256 keys), Web, and Windows Desktop OAuth client ID ("Desktop app" in Google Cloud Console).
+2. **Desktop Secret Configuration**:
+   - Create `env/dev.json` from `env/dev.example.json` and fill in `GOOGLE_DESKTOP_CLIENT_ID` and `GOOGLE_DESKTOP_CLIENT_SECRET`.
+3. **Running the App**:
+   - Windows Desktop with Desktop OAuth:
+     ```bash
+     flutter run -d windows --dart-define-from-file=env/dev.json
+     ```
+   - With Local Emulators:
+     ```bash
+     flutter run --dart-define=USE_FIREBASE_EMULATOR=true
+     ```
+4. **Deploying Firestore Rules**:
+   ```bash
+   firebase deploy --only firestore:rules
+   ```
 
 ---
 
@@ -51,12 +74,13 @@ For a detailed overview of project structure, naming conventions, repository wir
 
 ---
 
-## What's New in 0.5.0
+## Testing
 
-- **Staples & Manual Shopping Items**: Track pantry staples by status, suggest staples from recipes, and add manual shopping items.
-- **Dish Roles & Multi-Course Composition**: Multi-role planner cells (Starter, Soup, Main, Dessert) with lunch/dinner composition settings and pairing penalties.
-- **Perishable Food with Expiry Dates & FIFO StockLedger**: `StockLedger` managing inventory lots, expiry (`usableUntil`), freshness (`freshUntil`), and warnings.
-- **Batch Cooking & Leftovers**: Support for recipes with `mealsPerBatch > 1`, baking days, and automatic leftover pre-assignment.
+Run the automated test suite covering domain logic, persistence, generator invariants, and UI layouts:
+```bash
+flutter test
+```
+See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for details on coverage, test groups, and reporting.
 
 ---
 

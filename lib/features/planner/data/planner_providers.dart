@@ -28,8 +28,6 @@ class DateRange {
 }
 
 /// Provides the active [PlannerRepository] implementation.
-///
-/// Swap this provider's implementation when cloud sync (Firestore) is added.
 final plannerRepositoryProvider = Provider<PlannerRepository>((ref) {
   final db = ref.watch(appDatabaseProvider);
   return DriftPlannerRepository(db);
@@ -64,4 +62,9 @@ final mealsInRangeProvider =
   return ref
       .watch(plannerRepositoryProvider)
       .watchMealsInRange(range.start, range.end);
+});
+
+/// Streams all planned meals across the whole history.
+final allMealsStreamProvider = StreamProvider<List<PlannedMeal>>((ref) {
+  return ref.watch(plannerRepositoryProvider).watchAllMeals();
 });

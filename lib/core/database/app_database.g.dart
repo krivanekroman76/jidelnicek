@@ -7421,6 +7421,463 @@ class BatchesCompanion extends UpdateCompanion<BatchRow> {
   }
 }
 
+class $MealRatingsTable extends MealRatings
+    with TableInfo<$MealRatingsTable, MealRatingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MealRatingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _plannedMealIdMeta = const VerificationMeta(
+    'plannedMealId',
+  );
+  @override
+  late final GeneratedColumn<String> plannedMealId = GeneratedColumn<String>(
+    'planned_meal_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recipeIdMeta = const VerificationMeta(
+    'recipeId',
+  );
+  @override
+  late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
+    'recipe_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _raterIdMeta = const VerificationMeta(
+    'raterId',
+  );
+  @override
+  late final GeneratedColumn<String> raterId = GeneratedColumn<String>(
+    'rater_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _starsMeta = const VerificationMeta('stars');
+  @override
+  late final GeneratedColumn<int> stars = GeneratedColumn<int>(
+    'stars',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _ratedAtMeta = const VerificationMeta(
+    'ratedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> ratedAt = GeneratedColumn<DateTime>(
+    'rated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    plannedMealId,
+    recipeId,
+    raterId,
+    stars,
+    note,
+    ratedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'meal_ratings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MealRatingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('planned_meal_id')) {
+      context.handle(
+        _plannedMealIdMeta,
+        plannedMealId.isAcceptableOrUnknown(
+          data['planned_meal_id']!,
+          _plannedMealIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_plannedMealIdMeta);
+    }
+    if (data.containsKey('recipe_id')) {
+      context.handle(
+        _recipeIdMeta,
+        recipeId.isAcceptableOrUnknown(data['recipe_id']!, _recipeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recipeIdMeta);
+    }
+    if (data.containsKey('rater_id')) {
+      context.handle(
+        _raterIdMeta,
+        raterId.isAcceptableOrUnknown(data['rater_id']!, _raterIdMeta),
+      );
+    }
+    if (data.containsKey('stars')) {
+      context.handle(
+        _starsMeta,
+        stars.isAcceptableOrUnknown(data['stars']!, _starsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_starsMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('rated_at')) {
+      context.handle(
+        _ratedAtMeta,
+        ratedAt.isAcceptableOrUnknown(data['rated_at']!, _ratedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ratedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MealRatingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MealRatingRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      plannedMealId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}planned_meal_id'],
+      )!,
+      recipeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recipe_id'],
+      )!,
+      raterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rater_id'],
+      ),
+      stars: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stars'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      ratedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}rated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MealRatingsTable createAlias(String alias) {
+    return $MealRatingsTable(attachedDatabase, alias);
+  }
+}
+
+class MealRatingRow extends DataClass implements Insertable<MealRatingRow> {
+  final String id;
+  final String plannedMealId;
+  final String recipeId;
+  final String? raterId;
+  final int stars;
+  final String note;
+  final DateTime ratedAt;
+  const MealRatingRow({
+    required this.id,
+    required this.plannedMealId,
+    required this.recipeId,
+    this.raterId,
+    required this.stars,
+    required this.note,
+    required this.ratedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['planned_meal_id'] = Variable<String>(plannedMealId);
+    map['recipe_id'] = Variable<String>(recipeId);
+    if (!nullToAbsent || raterId != null) {
+      map['rater_id'] = Variable<String>(raterId);
+    }
+    map['stars'] = Variable<int>(stars);
+    map['note'] = Variable<String>(note);
+    map['rated_at'] = Variable<DateTime>(ratedAt);
+    return map;
+  }
+
+  MealRatingsCompanion toCompanion(bool nullToAbsent) {
+    return MealRatingsCompanion(
+      id: Value(id),
+      plannedMealId: Value(plannedMealId),
+      recipeId: Value(recipeId),
+      raterId: raterId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(raterId),
+      stars: Value(stars),
+      note: Value(note),
+      ratedAt: Value(ratedAt),
+    );
+  }
+
+  factory MealRatingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MealRatingRow(
+      id: serializer.fromJson<String>(json['id']),
+      plannedMealId: serializer.fromJson<String>(json['plannedMealId']),
+      recipeId: serializer.fromJson<String>(json['recipeId']),
+      raterId: serializer.fromJson<String?>(json['raterId']),
+      stars: serializer.fromJson<int>(json['stars']),
+      note: serializer.fromJson<String>(json['note']),
+      ratedAt: serializer.fromJson<DateTime>(json['ratedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'plannedMealId': serializer.toJson<String>(plannedMealId),
+      'recipeId': serializer.toJson<String>(recipeId),
+      'raterId': serializer.toJson<String?>(raterId),
+      'stars': serializer.toJson<int>(stars),
+      'note': serializer.toJson<String>(note),
+      'ratedAt': serializer.toJson<DateTime>(ratedAt),
+    };
+  }
+
+  MealRatingRow copyWith({
+    String? id,
+    String? plannedMealId,
+    String? recipeId,
+    Value<String?> raterId = const Value.absent(),
+    int? stars,
+    String? note,
+    DateTime? ratedAt,
+  }) => MealRatingRow(
+    id: id ?? this.id,
+    plannedMealId: plannedMealId ?? this.plannedMealId,
+    recipeId: recipeId ?? this.recipeId,
+    raterId: raterId.present ? raterId.value : this.raterId,
+    stars: stars ?? this.stars,
+    note: note ?? this.note,
+    ratedAt: ratedAt ?? this.ratedAt,
+  );
+  MealRatingRow copyWithCompanion(MealRatingsCompanion data) {
+    return MealRatingRow(
+      id: data.id.present ? data.id.value : this.id,
+      plannedMealId: data.plannedMealId.present
+          ? data.plannedMealId.value
+          : this.plannedMealId,
+      recipeId: data.recipeId.present ? data.recipeId.value : this.recipeId,
+      raterId: data.raterId.present ? data.raterId.value : this.raterId,
+      stars: data.stars.present ? data.stars.value : this.stars,
+      note: data.note.present ? data.note.value : this.note,
+      ratedAt: data.ratedAt.present ? data.ratedAt.value : this.ratedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealRatingRow(')
+          ..write('id: $id, ')
+          ..write('plannedMealId: $plannedMealId, ')
+          ..write('recipeId: $recipeId, ')
+          ..write('raterId: $raterId, ')
+          ..write('stars: $stars, ')
+          ..write('note: $note, ')
+          ..write('ratedAt: $ratedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, plannedMealId, recipeId, raterId, stars, note, ratedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MealRatingRow &&
+          other.id == this.id &&
+          other.plannedMealId == this.plannedMealId &&
+          other.recipeId == this.recipeId &&
+          other.raterId == this.raterId &&
+          other.stars == this.stars &&
+          other.note == this.note &&
+          other.ratedAt == this.ratedAt);
+}
+
+class MealRatingsCompanion extends UpdateCompanion<MealRatingRow> {
+  final Value<String> id;
+  final Value<String> plannedMealId;
+  final Value<String> recipeId;
+  final Value<String?> raterId;
+  final Value<int> stars;
+  final Value<String> note;
+  final Value<DateTime> ratedAt;
+  final Value<int> rowid;
+  const MealRatingsCompanion({
+    this.id = const Value.absent(),
+    this.plannedMealId = const Value.absent(),
+    this.recipeId = const Value.absent(),
+    this.raterId = const Value.absent(),
+    this.stars = const Value.absent(),
+    this.note = const Value.absent(),
+    this.ratedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MealRatingsCompanion.insert({
+    required String id,
+    required String plannedMealId,
+    required String recipeId,
+    this.raterId = const Value.absent(),
+    required int stars,
+    this.note = const Value.absent(),
+    required DateTime ratedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       plannedMealId = Value(plannedMealId),
+       recipeId = Value(recipeId),
+       stars = Value(stars),
+       ratedAt = Value(ratedAt);
+  static Insertable<MealRatingRow> custom({
+    Expression<String>? id,
+    Expression<String>? plannedMealId,
+    Expression<String>? recipeId,
+    Expression<String>? raterId,
+    Expression<int>? stars,
+    Expression<String>? note,
+    Expression<DateTime>? ratedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (plannedMealId != null) 'planned_meal_id': plannedMealId,
+      if (recipeId != null) 'recipe_id': recipeId,
+      if (raterId != null) 'rater_id': raterId,
+      if (stars != null) 'stars': stars,
+      if (note != null) 'note': note,
+      if (ratedAt != null) 'rated_at': ratedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MealRatingsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? plannedMealId,
+    Value<String>? recipeId,
+    Value<String?>? raterId,
+    Value<int>? stars,
+    Value<String>? note,
+    Value<DateTime>? ratedAt,
+    Value<int>? rowid,
+  }) {
+    return MealRatingsCompanion(
+      id: id ?? this.id,
+      plannedMealId: plannedMealId ?? this.plannedMealId,
+      recipeId: recipeId ?? this.recipeId,
+      raterId: raterId ?? this.raterId,
+      stars: stars ?? this.stars,
+      note: note ?? this.note,
+      ratedAt: ratedAt ?? this.ratedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (plannedMealId.present) {
+      map['planned_meal_id'] = Variable<String>(plannedMealId.value);
+    }
+    if (recipeId.present) {
+      map['recipe_id'] = Variable<String>(recipeId.value);
+    }
+    if (raterId.present) {
+      map['rater_id'] = Variable<String>(raterId.value);
+    }
+    if (stars.present) {
+      map['stars'] = Variable<int>(stars.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (ratedAt.present) {
+      map['rated_at'] = Variable<DateTime>(ratedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MealRatingsCompanion(')
+          ..write('id: $id, ')
+          ..write('plannedMealId: $plannedMealId, ')
+          ..write('recipeId: $recipeId, ')
+          ..write('raterId: $raterId, ')
+          ..write('stars: $stars, ')
+          ..write('note: $note, ')
+          ..write('ratedAt: $ratedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7450,6 +7907,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $PerishableProfilesTable(this);
   late final $InventoryLotsTable inventoryLots = $InventoryLotsTable(this);
   late final $BatchesTable batches = $BatchesTable(this);
+  late final $MealRatingsTable mealRatings = $MealRatingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7473,6 +7931,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     perishableProfiles,
     inventoryLots,
     batches,
+    mealRatings,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -12206,6 +12665,246 @@ typedef $$BatchesTableProcessedTableManager =
       BatchRow,
       PrefetchHooks Function()
     >;
+typedef $$MealRatingsTableCreateCompanionBuilder =
+    MealRatingsCompanion Function({
+      required String id,
+      required String plannedMealId,
+      required String recipeId,
+      Value<String?> raterId,
+      required int stars,
+      Value<String> note,
+      required DateTime ratedAt,
+      Value<int> rowid,
+    });
+typedef $$MealRatingsTableUpdateCompanionBuilder =
+    MealRatingsCompanion Function({
+      Value<String> id,
+      Value<String> plannedMealId,
+      Value<String> recipeId,
+      Value<String?> raterId,
+      Value<int> stars,
+      Value<String> note,
+      Value<DateTime> ratedAt,
+      Value<int> rowid,
+    });
+
+class $$MealRatingsTableFilterComposer
+    extends Composer<_$AppDatabase, $MealRatingsTable> {
+  $$MealRatingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get plannedMealId => $composableBuilder(
+    column: $table.plannedMealId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recipeId => $composableBuilder(
+    column: $table.recipeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get raterId => $composableBuilder(
+    column: $table.raterId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stars => $composableBuilder(
+    column: $table.stars,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get ratedAt => $composableBuilder(
+    column: $table.ratedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MealRatingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MealRatingsTable> {
+  $$MealRatingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get plannedMealId => $composableBuilder(
+    column: $table.plannedMealId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recipeId => $composableBuilder(
+    column: $table.recipeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get raterId => $composableBuilder(
+    column: $table.raterId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stars => $composableBuilder(
+    column: $table.stars,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get ratedAt => $composableBuilder(
+    column: $table.ratedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MealRatingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MealRatingsTable> {
+  $$MealRatingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get plannedMealId => $composableBuilder(
+    column: $table.plannedMealId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get recipeId =>
+      $composableBuilder(column: $table.recipeId, builder: (column) => column);
+
+  GeneratedColumn<String> get raterId =>
+      $composableBuilder(column: $table.raterId, builder: (column) => column);
+
+  GeneratedColumn<int> get stars =>
+      $composableBuilder(column: $table.stars, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get ratedAt =>
+      $composableBuilder(column: $table.ratedAt, builder: (column) => column);
+}
+
+class $$MealRatingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MealRatingsTable,
+          MealRatingRow,
+          $$MealRatingsTableFilterComposer,
+          $$MealRatingsTableOrderingComposer,
+          $$MealRatingsTableAnnotationComposer,
+          $$MealRatingsTableCreateCompanionBuilder,
+          $$MealRatingsTableUpdateCompanionBuilder,
+          (
+            MealRatingRow,
+            BaseReferences<_$AppDatabase, $MealRatingsTable, MealRatingRow>,
+          ),
+          MealRatingRow,
+          PrefetchHooks Function()
+        > {
+  $$MealRatingsTableTableManager(_$AppDatabase db, $MealRatingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MealRatingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MealRatingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MealRatingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> plannedMealId = const Value.absent(),
+                Value<String> recipeId = const Value.absent(),
+                Value<String?> raterId = const Value.absent(),
+                Value<int> stars = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<DateTime> ratedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MealRatingsCompanion(
+                id: id,
+                plannedMealId: plannedMealId,
+                recipeId: recipeId,
+                raterId: raterId,
+                stars: stars,
+                note: note,
+                ratedAt: ratedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String plannedMealId,
+                required String recipeId,
+                Value<String?> raterId = const Value.absent(),
+                required int stars,
+                Value<String> note = const Value.absent(),
+                required DateTime ratedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MealRatingsCompanion.insert(
+                id: id,
+                plannedMealId: plannedMealId,
+                recipeId: recipeId,
+                raterId: raterId,
+                stars: stars,
+                note: note,
+                ratedAt: ratedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MealRatingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MealRatingsTable,
+      MealRatingRow,
+      $$MealRatingsTableFilterComposer,
+      $$MealRatingsTableOrderingComposer,
+      $$MealRatingsTableAnnotationComposer,
+      $$MealRatingsTableCreateCompanionBuilder,
+      $$MealRatingsTableUpdateCompanionBuilder,
+      (
+        MealRatingRow,
+        BaseReferences<_$AppDatabase, $MealRatingsTable, MealRatingRow>,
+      ),
+      MealRatingRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12256,4 +12955,6 @@ class $AppDatabaseManager {
       $$InventoryLotsTableTableManager(_db, _db.inventoryLots);
   $$BatchesTableTableManager get batches =>
       $$BatchesTableTableManager(_db, _db.batches);
+  $$MealRatingsTableTableManager get mealRatings =>
+      $$MealRatingsTableTableManager(_db, _db.mealRatings);
 }

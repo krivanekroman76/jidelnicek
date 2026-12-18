@@ -1,13 +1,19 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/strings.dart';
 import '../../../core/utils/number_utils.dart';
+import '../data/public_rating_providers.dart';
 import '../data/recipe_providers.dart';
+import '../domain/public_rating.dart';
 import '../domain/recipe.dart';
+import '../domain/recipe_pdf_builder.dart';
+import '../domain/recipe_transfer.dart';
 
-/// Displays full details, ingredients, and preparation steps for a recipe.
+/// Displays full details, ingredients, preparation steps, and public ratings for a recipe.
 class RecipeDetailScreen extends ConsumerWidget {
   const RecipeDetailScreen({
     super.key,
@@ -15,6 +21,38 @@ class RecipeDetailScreen extends ConsumerWidget {
   });
 
   final String recipeId;
+
+  String _sanitizeFilename(String title) {
+    return title
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+  }
+
+  Future<void> _saveFile(
+    BuildContext context,
+    List<int> bytes,
+    String fileName,
+  ) async {
+    try {
+      await FilePicker.saveFile(
+        fileName: fileName,
+        bytes: Uint8List.fromList(bytes),
+      );
+      if (!context.mounted) return;
+      // ignore: use_build_context_synchronously
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Úspěšně exportováno: $fileName')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      // ignore: use_build_context_synchronously
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Chyba při exportu: $e')),
+      );
+    }
+  }
 
   Future<void> _confirmDelete(
     BuildContext context,
@@ -39,18 +77,22 @@ class RecipeDetailScreen extends ConsumerWidget {
       ),
     );
 
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true) return;
     await ref.read(recipeRepositoryProvider).deleteRecipe(recipe.id);
     if (!context.mounted) return;
+    // ignore: use_build_context_synchronously
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text(AppStrings.recipeDeleted)),
     );
+    if (!context.mounted) return;
+    // ignore: use_build_context_synchronously
     context.pop();
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final recipeAsync = ref.watch(recipeDetailProvider(recipeId));
+    final publicRatingRepo = ref.watch(publicRatingRepositoryProvider);
 
     return recipeAsync.when(
       loading: () => Scaffold(
@@ -80,6 +122,36 @@ class RecipeDetailScreen extends ConsumerWidget {
           appBar: AppBar(
             title: Text(recipe.title),
             actions: [
+              PopupMenuButton<String>(
+                tooltip: AppStrings.exportRecipes,
+                icon: const Icon(Icons.download_outlined),
+                onSelected: (value) async {
+                  if (value == 'json') {
+                    final jsonStr =
+                        RecipeTransferService.exportRecipesToJson([recipe]);
+                    final fileName = '${_sanitizeFilename(recipe.title)}.json';
+                    await _saveFile(context, jsonStr.codeUnits, fileName);
+                  } else if (value == 'pdf') {
+                    final pdfBytes = await RecipePdfBuilder.buildPdf(
+                      [recipe],
+                      servings: recipe.servings,
+                      includePhoto: true,
+                    );
+                    final fileName = '${_sanitizeFilename(recipe.title)}.pdf';
+                    await _saveFile(context, pdfBytes, fileName);
+                  }
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'json',
+                    child: Text('Exportovat jako JSON'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'pdf',
+                    child: Text('Exportovat jako PDF'),
+                  ),
+                ],
+              ),
               IconButton(
                 tooltip: AppStrings.edit,
                 icon: const Icon(Icons.edit_outlined),
@@ -112,7 +184,10 @@ class RecipeDetailScreen extends ConsumerWidget {
                     ),
                   if (recipe.cookMinutes > 0)
                     Chip(
-                      avatar: const Icon(Icons.local_fire_department_outlined, size: 18),
+                      avatar: const Icon(
+                        Icons.local_fire_department_outlined,
+                        size: 18,
+                      ),
                       label: Text(
                         '${AppStrings.cookTimeShort}: ${recipe.cookMinutes} ${AppStrings.minutesShort}',
                       ),
@@ -166,6 +241,31 @@ class RecipeDetailScreen extends ConsumerWidget {
                   ),
                 ),
               ],
+              if (publicRatingRepo.isAvailable) ...[
+                const SizedBox(height: 24),
+                Text(
+                  'Veřejné hodnocení',
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                StreamBuilder<PublicRatingSummary?>(
+                  stream: publicRatingRepo.watchSummary(recipe.id),
+                  builder: (context, snapshot) {
+                    final summary = snapshot.data;
+                    if (summary == null || summary.count == 0) {
+                      return const Text('Zatím žádné veřejné hodnocení.');
+                    }
+                    return Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.public, color: Colors.amber),
+                        title: Text(
+                          '${summary.average.toStringAsFixed(1)} ★ (${summary.count})',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
               const SizedBox(height: 24),
               Text(
                 AppStrings.ingredientsSection,
@@ -217,7 +317,10 @@ class RecipeDetailScreen extends ConsumerWidget {
                           title: Text(recipe.steps[i].text),
                           trailing: recipe.steps[i].timerMinutes != null
                               ? Chip(
-                                  avatar: const Icon(Icons.timer_outlined, size: 16),
+                                  avatar: const Icon(
+                                    Icons.timer_outlined,
+                                    size: 16,
+                                  ),
                                   label: Text(
                                     '${recipe.steps[i].timerMinutes} ${AppStrings.minutesShort}',
                                   ),

@@ -8,17 +8,25 @@ abstract final class AppDateUtils {
   static DateTime dateOnly(DateTime date) =>
       DateTime(date.year, date.month, date.day);
 
+  /// Returns a new [DateTime] with [days] added to calendar date.
+  static DateTime addDays(DateTime date, int days) =>
+      DateTime(date.year, date.month, date.day + days);
+
+  /// Returns the number of calendar days between [a] and [b] using normalized dates.
+  static int daysBetween(DateTime a, DateTime b) =>
+      dateOnly(b).difference(dateOnly(a)).inDays;
+
   /// Returns the Monday of the week containing [date], normalized to date-only.
   static DateTime startOfWeek(DateTime date) {
     final normalized = dateOnly(date);
     final diff = normalized.weekday - DateTime.monday;
-    return normalized.subtract(Duration(days: diff));
+    return addDays(normalized, -diff);
   }
 
   /// Returns the 7 days (Monday through Sunday) for the week starting at [weekStart].
   static List<DateTime> weekDays(DateTime weekStart) {
     final monday = startOfWeek(weekStart);
-    return List.generate(7, (index) => monday.add(Duration(days: index)));
+    return List.generate(7, (index) => addDays(monday, index));
   }
 
   /// Returns the first day of the calendar month containing [date].

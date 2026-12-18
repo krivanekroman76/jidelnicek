@@ -10,6 +10,7 @@ import '../../planner/domain/planned_meal.dart';
 import '../../planner/domain/planner_day_info.dart';
 import '../../recipes/domain/dish_role.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../recipes/domain/recipe_stats.dart';
 import '../../settings/domain/shop_schedule.dart';
 import 'generator_settings.dart';
 
@@ -57,6 +58,7 @@ class GenerationRequest {
     required this.now,
     required this.mealTimes,
     required this.random,
+    this.recipeStatsMap = const {},
     this.staplesNormalizedNames = const {},
     this.rejectedByCell = const {},
     this.restrictToCells,
@@ -74,6 +76,7 @@ class GenerationRequest {
   final DateTime now;
   final Map<MealSlot, TimeOfDay> mealTimes;
   final Random random;
+  final Map<String, RecipeStats> recipeStatsMap;
   final Set<String> staplesNormalizedNames;
   final Map<(DateTime, MealSlot, DishRole), Set<String>> rejectedByCell;
   final Set<(DateTime, MealSlot, DishRole)>? restrictToCells;
@@ -96,6 +99,12 @@ class GeneratorScoringWeights {
   static const double recencyPenaltyFactor = 2.0;
   static const double inventoryBonus = 15.0;
   static const double closedShopInventoryBonus = 10.0;
+}
+
+/// Rating weight constants.
+class RatingWeightConstants {
+  static const double highRatingBonus = 10.0;
+  static const double lowRatingPenalty = 15.0;
 }
 
 /// Pairing penalty constants between soup and main course.
@@ -139,6 +148,7 @@ double computeRecipeScore({
   required List<InventoryItem> inventory,
   required ShopSchedule shopSchedule,
   required int repetitionWindowDays,
+  RecipeStats? recipeStats,
   Recipe? pairedSoupRecipe,
   Set<String> stapleNormalizedNames = const {},
 }) {
@@ -175,6 +185,15 @@ double computeRecipeScore({
     final daysAgo = targetDate.difference(lastUsedDate).inDays.abs();
     if (daysAgo < repetitionWindowDays) {
       score -= (repetitionWindowDays - daysAgo) * GeneratorScoringWeights.recencyPenaltyFactor;
+    }
+  }
+
+  // Personal Rating Weight
+  if (recipeStats != null && recipeStats.ratingCount > 0) {
+    if (recipeStats.averageStars >= 4.0) {
+      score += RatingWeightConstants.highRatingBonus;
+    } else if (recipeStats.averageStars <= 2.0) {
+      score -= RatingWeightConstants.lowRatingPenalty;
     }
   }
 
@@ -217,7 +236,6 @@ double computeRecipeScore({
     }
   }
 
-  // Apply pairing penalty if paired with soup
   if (role == DishRole.main && pairedSoupRecipe != null) {
     final penalty = computePairingPenalty(
       soup: pairedSoupRecipe,
@@ -251,7 +269,6 @@ GenerationResult generateMealPlan(GenerationRequest request) {
     for (final slot in MealSlot.values) {
       if (!request.slotsToGenerate.contains(slot)) continue;
 
-      // Determine required roles for this slot
       Set<DishRole> rolesForSlot;
       if (slot == MealSlot.lunch) {
         rolesForSlot = profile.lunchRoles;
@@ -261,14 +278,11 @@ GenerationResult generateMealPlan(GenerationRequest request) {
         rolesForSlot = {DishRole.main};
       }
 
-      // Ensure main or soup is present
       if (!rolesForSlot.contains(DishRole.main) && !rolesForSlot.contains(DishRole.soup)) {
         rolesForSlot = {...rolesForSlot, DishRole.main};
       }
 
-      // Order roles: starter, soup, main, dessert
       final orderedRoles = DishRole.values.where((r) => rolesForSlot.contains(r)).toList();
-
       Recipe? proposedSoupRecipe;
 
       for (final role in orderedRoles) {
@@ -302,7 +316,6 @@ GenerationResult generateMealPlan(GenerationRequest request) {
           continue;
         }
 
-        // Candidates can fill this role if recipe.role == role, or (role == main and recipe.standalone)
         final validCandidates = request.recipes.where((r) {
           if (r.courses.isEmpty || !r.courses.contains(slot)) return false;
           final canFill = (r.role == role) || (role == DishRole.main && r.standalone);
@@ -310,6 +323,15 @@ GenerationResult generateMealPlan(GenerationRequest request) {
 
           final rejected = request.rejectedByCell[cellKey];
           if (rejected != null && rejected.contains(r.id)) return false;
+
+          // Check rating threshold
+          if (request.settings.minRatingThreshold > 0) {
+            final stats = request.recipeStatsMap[r.id];
+            if (stats != null && stats.ratingCount > 0 && stats.averageStars < request.settings.minRatingThreshold) {
+              return false;
+            }
+          }
+
           return true;
         }).toList();
 
@@ -361,6 +383,7 @@ GenerationResult generateMealPlan(GenerationRequest request) {
 
         if (chosenRecipeId == null) {
           final scored = validCandidates.map((r) {
+            final stats = request.recipeStatsMap[r.id];
             final score = computeRecipeScore(
               recipe: r,
               cellDate: currentDate,
@@ -371,6 +394,7 @@ GenerationResult generateMealPlan(GenerationRequest request) {
               inventory: request.inventory,
               shopSchedule: request.shopSchedule,
               repetitionWindowDays: request.settings.repetitionWindowDays,
+              recipeStats: stats,
               pairedSoupRecipe: role == DishRole.main ? proposedSoupRecipe : null,
               stapleNormalizedNames: request.staplesNormalizedNames,
             );

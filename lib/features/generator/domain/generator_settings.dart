@@ -79,11 +79,13 @@ class GeneratorSettings {
     this.repetitionWindowDays = 14,
     this.dayProfiles = const {},
     this.bakingWeekdays = const {6, 7},
+    this.minRatingThreshold = 0,
   });
 
   final int repetitionWindowDays;
   final Map<int, DayProfile> dayProfiles;
   final Set<int> bakingWeekdays;
+  final int minRatingThreshold;
 
   DayProfile getProfileForWeekday(int weekday) {
     return dayProfiles[weekday] ?? DayProfile(weekday: weekday);
@@ -93,11 +95,13 @@ class GeneratorSettings {
     int? repetitionWindowDays,
     Map<int, DayProfile>? dayProfiles,
     Set<int>? bakingWeekdays,
+    int? minRatingThreshold,
   }) {
     return GeneratorSettings(
       repetitionWindowDays: repetitionWindowDays ?? this.repetitionWindowDays,
       dayProfiles: dayProfiles ?? this.dayProfiles,
       bakingWeekdays: bakingWeekdays ?? this.bakingWeekdays,
+      minRatingThreshold: minRatingThreshold ?? this.minRatingThreshold,
     );
   }
 
@@ -107,7 +111,8 @@ class GeneratorSettings {
     return other is GeneratorSettings &&
         other.repetitionWindowDays == repetitionWindowDays &&
         mapEquals(other.dayProfiles, dayProfiles) &&
-        setEquals(other.bakingWeekdays, bakingWeekdays);
+        setEquals(other.bakingWeekdays, bakingWeekdays) &&
+        other.minRatingThreshold == minRatingThreshold;
   }
 
   @override
@@ -115,5 +120,6 @@ class GeneratorSettings {
         repetitionWindowDays,
         Object.hashAll(dayProfiles.entries),
         Object.hashAllUnordered(bakingWeekdays),
+        minRatingThreshold,
       );
 }
