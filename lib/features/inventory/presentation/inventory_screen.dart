@@ -170,6 +170,97 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     }
   }
 
+  Future<void> _transferToPerishable(
+    BuildContext context,
+    WidgetRef ref,
+    InventoryItem item,
+  ) async {
+    var selectedDate = DateTime.now().add(const Duration(days: 7));
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text('Přesunout „${item.name}“ do Rychle se kazících'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Spotřebovat do: ${AppDateUtils.formatDayHeader(selectedDate)}',
+                    ),
+                  ),
+                    TextButton(
+                      onPressed: () async {
+                        final firstDate =
+                            DateTime.now().subtract(const Duration(days: 365));
+                        final lastDate =
+                            DateTime.now().add(const Duration(days: 365 * 5));
+                        final initialDate = selectedDate.isBefore(firstDate)
+                            ? firstDate
+                            : (selectedDate.isAfter(lastDate)
+                                ? lastDate
+                                : selectedDate);
+
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: initialDate,
+                          firstDate: firstDate,
+                          lastDate: lastDate,
+                          locale: const Locale('cs'),
+                        );
+                        if (picked != null) {
+                          setState(() => selectedDate = picked);
+                        }
+                      },
+                      child: const Text('Změnit datum'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Přesunout'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    final lot = InventoryLot(
+      id: IdGenerator.nextId(),
+      normalizedName: UnitConverter.normalizeName(item.name),
+      displayName: item.name,
+      amount: item.amount,
+      unit: item.unit,
+      boughtOn: DateTime.now(),
+      usableUntil: selectedDate,
+      note: item.note,
+    );
+
+    await ref.read(inventoryLotRepositoryProvider).saveLot(lot);
+    await ref.read(inventoryRepositoryProvider).deleteItem(item.id);
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Položka „${item.name}“ byla přesunuta do Rychle se kazících.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final itemsAsync = ref.watch(inventoryListProvider);
@@ -317,6 +408,15 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                           .adjustAmount(item.id, step),
                                     ),
                                     IconButton(
+                                      tooltip: 'Přesunout do Rychle se kazících',
+                                      icon: const Icon(Icons.timer_outlined),
+                                      onPressed: () => _transferToPerishable(
+                                        context,
+                                        ref,
+                                        item,
+                                      ),
+                                    ),
+                                    IconButton(
                                       tooltip: AppStrings.convertToStapleAction,
                                       icon: const Icon(Icons.label_outlined),
                                       onPressed: () => _convertToStaple(
@@ -367,6 +467,334 @@ class _PerishableLotsTab extends ConsumerStatefulWidget {
 }
 
 class _PerishableLotsTabState extends ConsumerState<_PerishableLotsTab> {
+  Future<void> _addLotDialog(BuildContext context, WidgetRef ref) async {
+    final nameController = TextEditingController();
+    final amountController = TextEditingController(text: '1');
+    final noteController = TextEditingController();
+    var selectedUnit = IngredientUnit.pcs;
+    var selectedDate = DateTime.now().add(const Duration(days: 7));
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Přidat rychle se kazící položku'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: AppStrings.itemNameLabel,
+                  ),
+                  autofocus: true,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: amountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.itemAmountLabel,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButtonFormField<IngredientUnit>(
+                        initialValue: selectedUnit,
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.ingredientUnitLabel,
+                        ),
+                        items: [
+                          for (final unit in IngredientUnit.values)
+                            DropdownMenuItem(
+                              value: unit,
+                              child: Text(unit.label),
+                            ),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => selectedUnit = val);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: noteController,
+                  decoration: const InputDecoration(
+                    labelText: AppStrings.ingredientNoteLabel,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Spotřebovat do: ${AppDateUtils.formatDayHeader(selectedDate)}',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        final firstDate =
+                            DateTime.now().subtract(const Duration(days: 365));
+                        final lastDate =
+                            DateTime.now().add(const Duration(days: 365 * 5));
+                        final initialDate = selectedDate.isBefore(firstDate)
+                            ? firstDate
+                            : (selectedDate.isAfter(lastDate)
+                                ? lastDate
+                                : selectedDate);
+
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: initialDate,
+                          firstDate: firstDate,
+                          lastDate: lastDate,
+                          locale: const Locale('cs'),
+                        );
+                        if (picked != null) {
+                          setState(() => selectedDate = picked);
+                        }
+                      },
+                      child: const Text('Změnit datum'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(AppStrings.save),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+    final name = nameController.text.trim();
+    if (name.isEmpty) return;
+    final amount = double.tryParse(
+          amountController.text.replaceAll(',', '.'),
+        ) ??
+        1.0;
+
+    final lot = InventoryLot(
+      id: IdGenerator.nextId(),
+      normalizedName: UnitConverter.normalizeName(name),
+      displayName: name,
+      amount: amount,
+      unit: selectedUnit,
+      boughtOn: DateTime.now(),
+      usableUntil: selectedDate,
+      note: noteController.text.trim(),
+    );
+    await ref.read(inventoryLotRepositoryProvider).saveLot(lot);
+  }
+
+  Future<void> _openLotFormDialog(
+    BuildContext context,
+    WidgetRef ref,
+    InventoryLot existing,
+  ) async {
+    final amountController = TextEditingController(
+      text: NumberUtils.formatAmount(existing.amount),
+    );
+    final noteController = TextEditingController(text: existing.note);
+    var selectedUnit = existing.unit;
+    var selectedDate = existing.usableUntil;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text('Upravit „${existing.displayName}“'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: amountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.itemAmountLabel,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButtonFormField<IngredientUnit>(
+                        initialValue: selectedUnit,
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.ingredientUnitLabel,
+                        ),
+                        items: [
+                          for (final unit in IngredientUnit.values)
+                            DropdownMenuItem(
+                              value: unit,
+                              child: Text(unit.label),
+                            ),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => selectedUnit = val);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: noteController,
+                  decoration: const InputDecoration(
+                    labelText: AppStrings.ingredientNoteLabel,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Spotřebovat do: ${AppDateUtils.formatDayHeader(selectedDate)}',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        final firstDate =
+                            DateTime.now().subtract(const Duration(days: 365));
+                        final lastDate =
+                            DateTime.now().add(const Duration(days: 365 * 5));
+                        final initialDate = selectedDate.isBefore(firstDate)
+                            ? firstDate
+                            : (selectedDate.isAfter(lastDate)
+                                ? lastDate
+                                : selectedDate);
+
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: initialDate,
+                          firstDate: firstDate,
+                          lastDate: lastDate,
+                          locale: const Locale('cs'),
+                        );
+                        if (picked != null) {
+                          setState(() => selectedDate = picked);
+                        }
+                      },
+                      child: const Text('Změnit datum'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(AppStrings.save),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+    final amount = double.tryParse(
+          amountController.text.replaceAll(',', '.'),
+        ) ??
+        existing.amount;
+
+    final updated = existing.copyWith(
+      amount: amount,
+      unit: selectedUnit,
+      usableUntil: selectedDate,
+      note: noteController.text.trim(),
+    );
+    await ref.read(inventoryLotRepositoryProvider).saveLot(updated);
+  }
+
+  Future<void> _transferToCounted(
+    BuildContext context,
+    WidgetRef ref,
+    InventoryLot lot,
+  ) async {
+    final item = InventoryItem(
+      id: lot.id,
+      name: lot.displayName,
+      amount: lot.amount,
+      unit: lot.unit,
+      note: lot.note,
+      updatedAt: DateTime.now(),
+    );
+    await ref.read(inventoryRepositoryProvider).saveItem(item);
+    await ref.read(inventoryLotRepositoryProvider).deleteLot(lot.id);
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Položka „${lot.displayName}“ byla přesunuta do běžných zásob.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _convertToStapleFromLot(
+    BuildContext context,
+    WidgetRef ref,
+    InventoryLot lot,
+  ) async {
+    final staple = Staple(
+      id: lot.id,
+      normalizedName: lot.normalizedName,
+      displayName: lot.displayName,
+      status: StapleStatus.inStock,
+      updatedAt: DateTime.now(),
+    );
+    await ref.read(stapleRepositoryProvider).saveStaple(staple);
+    await ref.read(inventoryLotRepositoryProvider).deleteLot(lot.id);
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Položka „${lot.displayName}“ byla převedena na základní zásobu.',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _suggestPerishablesDialog(
     BuildContext context,
     WidgetRef ref,
@@ -461,6 +889,11 @@ class _PerishableLotsTabState extends ConsumerState<_PerishableLotsTab> {
     final tomorrow = today.add(const Duration(days: 1));
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _addLotDialog(context, ref),
+        icon: const Icon(Icons.add),
+        label: const Text('Přidat'),
+      ),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         actions: [
@@ -565,6 +998,24 @@ class _PerishableLotsTabState extends ConsumerState<_PerishableLotsTab> {
                             ),
                             const SizedBox(width: 8),
                             IconButton(
+                              tooltip: 'Přesunout do běžných zásob',
+                              icon: const Icon(Icons.inventory_2_outlined),
+                              onPressed: () =>
+                                  _transferToCounted(context, ref, lot),
+                            ),
+                            IconButton(
+                              tooltip: 'Převést na základní zásobu',
+                              icon: const Icon(Icons.label_outlined),
+                              onPressed: () =>
+                                  _convertToStapleFromLot(context, ref, lot),
+                            ),
+                            IconButton(
+                              tooltip: 'Upravit položku',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () =>
+                                  _openLotFormDialog(context, ref, lot),
+                            ),
+                            IconButton(
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () => ref
                                   .read(inventoryLotRepositoryProvider)
@@ -593,8 +1044,6 @@ class _ShoppingStapleTab extends ConsumerStatefulWidget {
 }
 
 class _ShoppingStapleTabState extends ConsumerState<_ShoppingStapleTab> {
-  String searchQuery = '';
-
   Future<void> _addStapleDialog(BuildContext context, WidgetRef ref) async {
     final controller = TextEditingController();
     final name = await showDialog<String>(
@@ -712,6 +1161,31 @@ class _ShoppingStapleTabState extends ConsumerState<_ShoppingStapleTab> {
     await ref.read(stapleRepositoryProvider).addStaples(newStaples);
   }
 
+  Future<void> _convertFromStaple(
+    BuildContext context,
+    WidgetRef ref,
+    Staple staple,
+  ) async {
+    final item = InventoryItem(
+      id: staple.id,
+      name: staple.displayName,
+      amount: 1.0,
+      unit: IngredientUnit.pcs,
+      updatedAt: DateTime.now(),
+    );
+    await ref.read(inventoryRepositoryProvider).saveItem(item);
+    await ref.read(stapleRepositoryProvider).deleteStaple(staple.id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Základní zásoba „${staple.displayName}“ byla převedena na běžnou zásobu.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final staplesAsync = ref.watch(staplesStreamProvider);
@@ -723,105 +1197,64 @@ class _ShoppingStapleTabState extends ConsumerState<_ShoppingStapleTab> {
         icon: const Icon(Icons.add),
         label: const Text(AppStrings.add),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: AppStrings.searchInventoryHint,
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: () => setState(() => searchQuery = ''),
-                            )
-                          : null,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        actions: [
+          TextButton.icon(
+            onPressed: () => _suggestStaplesDialog(context, ref),
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: const Text('Navrhnout z receptů'),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: staplesAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) =>
+            Center(child: Text('${AppStrings.errorGeneric}\n$err')),
+        data: (staples) {
+          if (staples.isEmpty) {
+            return const Center(
+              child: Text('Žádné základní zásoby.'),
+            );
+          }
+
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+            itemCount: staples.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final staple = staples[index];
+              return Card(
+                child: ListTile(
+                  title: Text(
+                    staple.displayName,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
-                    onChanged: (val) => setState(() => searchQuery = val),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Převést na běžnou zásobu',
+                        icon: const Icon(Icons.inventory_2_outlined),
+                        onPressed: () =>
+                            _convertFromStaple(context, ref, staple),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => ref
+                            .read(stapleRepositoryProvider)
+                            .deleteStaple(staple.id),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed: () => _suggestStaplesDialog(context, ref),
-                  icon: const Icon(Icons.auto_awesome_outlined),
-                  label: const Text(AppStrings.suggestStaplesAction),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: staplesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) =>
-                  Center(child: Text('${AppStrings.errorGeneric}\n$err')),
-              data: (staples) {
-                final normQuery = UnitConverter.normalizeName(searchQuery);
-                final filtered = staples.where((s) {
-                  if (normQuery.isEmpty) return true;
-                  return s.normalizedName.contains(normQuery);
-                }).toList();
-
-                if (filtered.isEmpty) {
-                  return const Center(
-                    child: Text('Žádné základní zásoby nenalezeny.'),
-                  );
-                }
-
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final staple = filtered[index];
-
-                    return Card(
-                      child: ListTile(
-                        title: Text(
-                          staple.displayName,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SegmentedButton<StapleStatus>(
-                              segments: [
-                                for (final s in StapleStatus.values)
-                                  ButtonSegment(
-                                    value: s,
-                                    label: Text(s.label),
-                                  ),
-                              ],
-                              selected: {staple.status},
-                              onSelectionChanged: (set) {
-                                ref
-                                    .read(stapleRepositoryProvider)
-                                    .setStapleStatus(staple.id, set.first);
-                              },
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => ref
-                                  .read(stapleRepositoryProvider)
-                                  .deleteStaple(staple.id),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
+              );
+            },
+          );
+        },
       ),
     );
   }

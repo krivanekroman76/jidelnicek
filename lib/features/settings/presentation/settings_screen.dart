@@ -150,6 +150,16 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => context.push('/settings/family'),
             ),
           ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.download_outlined),
+              title: const Text('Stažení a instalace'),
+              subtitle: const Text('Windows aplikace a PWA návod pro mobil'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/download'),
+            ),
+          ),
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),

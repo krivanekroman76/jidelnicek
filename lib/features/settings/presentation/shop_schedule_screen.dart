@@ -38,11 +38,18 @@ class ShopScheduleScreen extends ConsumerWidget {
 
   Future<void> _addSpecificDate(BuildContext context, WidgetRef ref) async {
     final now = ref.read(nowProvider);
+    final firstDate = DateTime(now.year - 2);
+    final lastDate = DateTime(now.year + 5);
+    final initialDate = now.isBefore(firstDate)
+        ? firstDate
+        : (now.isAfter(lastDate) ? lastDate : now);
+
     final pickedDate = await showDatePicker(
       context: context,
-      initialDate: now,
-      firstDate: DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 5),
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      locale: const Locale('cs'),
     );
 
     if (pickedDate == null || !context.mounted) return;

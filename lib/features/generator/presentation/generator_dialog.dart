@@ -90,11 +90,18 @@ class _GeneratorDialogState extends ConsumerState<GeneratorDialog> {
                 icon: const Icon(Icons.calendar_today, size: 16),
                 label: Text(AppDateUtils.formatDayHeader(_startDate)),
                 onPressed: () async {
+                  final firstDate = DateTime.now().subtract(const Duration(days: 365));
+                  final lastDate = DateTime.now().add(const Duration(days: 365 * 2));
+                  final initialDate = _startDate.isBefore(firstDate)
+                      ? firstDate
+                      : (_startDate.isAfter(lastDate) ? lastDate : _startDate);
+
                   final picked = await showDatePicker(
                     context: context,
-                    initialDate: _startDate,
-                    firstDate: DateTime.now().subtract(const Duration(days: 30)),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                    initialDate: initialDate,
+                    firstDate: firstDate,
+                    lastDate: lastDate,
+                    locale: const Locale('cs'),
                   );
                   if (picked != null) {
                     setState(() => _startDate = AppDateUtils.dateOnly(picked));

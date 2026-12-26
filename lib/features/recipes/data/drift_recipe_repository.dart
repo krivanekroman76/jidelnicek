@@ -74,6 +74,7 @@ class DriftRecipeRepository implements RecipeRepository {
               prepType: Value(recipe.prepType.toJson()),
               shelfLifeDays: Value(recipe.shelfLifeDays),
               mealsPerBatch: Value(recipe.mealsPerBatch),
+              sharedFamilyId: Value(recipe.sharedFamilyId),
             ),
           );
 
@@ -216,6 +217,7 @@ class DriftRecipeRepository implements RecipeRepository {
       prepType: PrepType.fromJson(row.prepType),
       shelfLifeDays: row.shelfLifeDays,
       mealsPerBatch: row.mealsPerBatch,
+      sharedFamilyId: row.sharedFamilyId,
     );
   }
 

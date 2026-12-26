@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Minimal authenticated user descriptor.
+/// Minimal authenticated user descriptor (excludes email).
 @immutable
 class AuthUser {
   const AuthUser({
@@ -36,6 +36,21 @@ abstract interface class AuthRepository {
 
   /// Triggers Google sign-in and returns the authenticated user if successful.
   Future<AuthUser?> signInWithGoogle();
+
+  /// Triggers sign-in with email and password.
+  Future<AuthUser?> signInWithEmailAndPassword(String email, String password);
+
+  /// Triggers registration with email and password.
+  Future<AuthUser?> registerWithEmailAndPassword(String email, String password);
+
+  /// Sends a password reset e-mail.
+  Future<void> sendPasswordResetEmail(String email);
+
+  /// Sends an e-mail verification link to the current user.
+  Future<void> sendEmailVerification();
+
+  /// Returns whether the current user's e-mail is verified.
+  bool get isEmailVerified;
 
   /// Signs out the current user.
   Future<void> signOut();

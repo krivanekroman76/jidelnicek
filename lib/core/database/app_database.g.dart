@@ -214,6 +214,17 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, RecipeRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _sharedFamilyIdMeta = const VerificationMeta(
+    'sharedFamilyId',
+  );
+  @override
+  late final GeneratedColumn<String> sharedFamilyId = GeneratedColumn<String>(
+    'shared_family_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -234,6 +245,7 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, RecipeRow> {
     prepType,
     shelfLifeDays,
     mealsPerBatch,
+    sharedFamilyId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -379,6 +391,15 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, RecipeRow> {
         ),
       );
     }
+    if (data.containsKey('shared_family_id')) {
+      context.handle(
+        _sharedFamilyIdMeta,
+        sharedFamilyId.isAcceptableOrUnknown(
+          data['shared_family_id']!,
+          _sharedFamilyIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -460,6 +481,10 @@ class $RecipesTable extends Recipes with TableInfo<$RecipesTable, RecipeRow> {
         DriftSqlType.int,
         data['${effectivePrefix}meals_per_batch'],
       )!,
+      sharedFamilyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shared_family_id'],
+      ),
     );
   }
 
@@ -488,6 +513,7 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
   final String prepType;
   final int? shelfLifeDays;
   final int mealsPerBatch;
+  final String? sharedFamilyId;
   const RecipeRow({
     required this.id,
     required this.schemaVersion,
@@ -507,6 +533,7 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
     required this.prepType,
     this.shelfLifeDays,
     required this.mealsPerBatch,
+    this.sharedFamilyId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -535,6 +562,9 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
       map['shelf_life_days'] = Variable<int>(shelfLifeDays);
     }
     map['meals_per_batch'] = Variable<int>(mealsPerBatch);
+    if (!nullToAbsent || sharedFamilyId != null) {
+      map['shared_family_id'] = Variable<String>(sharedFamilyId);
+    }
     return map;
   }
 
@@ -564,6 +594,9 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
           ? const Value.absent()
           : Value(shelfLifeDays),
       mealsPerBatch: Value(mealsPerBatch),
+      sharedFamilyId: sharedFamilyId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sharedFamilyId),
     );
   }
 
@@ -591,6 +624,7 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
       prepType: serializer.fromJson<String>(json['prepType']),
       shelfLifeDays: serializer.fromJson<int?>(json['shelfLifeDays']),
       mealsPerBatch: serializer.fromJson<int>(json['mealsPerBatch']),
+      sharedFamilyId: serializer.fromJson<String?>(json['sharedFamilyId']),
     );
   }
   @override
@@ -615,6 +649,7 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
       'prepType': serializer.toJson<String>(prepType),
       'shelfLifeDays': serializer.toJson<int?>(shelfLifeDays),
       'mealsPerBatch': serializer.toJson<int>(mealsPerBatch),
+      'sharedFamilyId': serializer.toJson<String?>(sharedFamilyId),
     };
   }
 
@@ -637,6 +672,7 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
     String? prepType,
     Value<int?> shelfLifeDays = const Value.absent(),
     int? mealsPerBatch,
+    Value<String?> sharedFamilyId = const Value.absent(),
   }) => RecipeRow(
     id: id ?? this.id,
     schemaVersion: schemaVersion ?? this.schemaVersion,
@@ -658,6 +694,9 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
         ? shelfLifeDays.value
         : this.shelfLifeDays,
     mealsPerBatch: mealsPerBatch ?? this.mealsPerBatch,
+    sharedFamilyId: sharedFamilyId.present
+        ? sharedFamilyId.value
+        : this.sharedFamilyId,
   );
   RecipeRow copyWithCompanion(RecipesCompanion data) {
     return RecipeRow(
@@ -695,6 +734,9 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
       mealsPerBatch: data.mealsPerBatch.present
           ? data.mealsPerBatch.value
           : this.mealsPerBatch,
+      sharedFamilyId: data.sharedFamilyId.present
+          ? data.sharedFamilyId.value
+          : this.sharedFamilyId,
     );
   }
 
@@ -718,7 +760,8 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
           ..write('standalone: $standalone, ')
           ..write('prepType: $prepType, ')
           ..write('shelfLifeDays: $shelfLifeDays, ')
-          ..write('mealsPerBatch: $mealsPerBatch')
+          ..write('mealsPerBatch: $mealsPerBatch, ')
+          ..write('sharedFamilyId: $sharedFamilyId')
           ..write(')'))
         .toString();
   }
@@ -743,6 +786,7 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
     prepType,
     shelfLifeDays,
     mealsPerBatch,
+    sharedFamilyId,
   );
   @override
   bool operator ==(Object other) =>
@@ -765,7 +809,8 @@ class RecipeRow extends DataClass implements Insertable<RecipeRow> {
           other.standalone == this.standalone &&
           other.prepType == this.prepType &&
           other.shelfLifeDays == this.shelfLifeDays &&
-          other.mealsPerBatch == this.mealsPerBatch);
+          other.mealsPerBatch == this.mealsPerBatch &&
+          other.sharedFamilyId == this.sharedFamilyId);
 }
 
 class RecipesCompanion extends UpdateCompanion<RecipeRow> {
@@ -787,6 +832,7 @@ class RecipesCompanion extends UpdateCompanion<RecipeRow> {
   final Value<String> prepType;
   final Value<int?> shelfLifeDays;
   final Value<int> mealsPerBatch;
+  final Value<String?> sharedFamilyId;
   final Value<int> rowid;
   const RecipesCompanion({
     this.id = const Value.absent(),
@@ -807,6 +853,7 @@ class RecipesCompanion extends UpdateCompanion<RecipeRow> {
     this.prepType = const Value.absent(),
     this.shelfLifeDays = const Value.absent(),
     this.mealsPerBatch = const Value.absent(),
+    this.sharedFamilyId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecipesCompanion.insert({
@@ -828,6 +875,7 @@ class RecipesCompanion extends UpdateCompanion<RecipeRow> {
     this.prepType = const Value.absent(),
     this.shelfLifeDays = const Value.absent(),
     this.mealsPerBatch = const Value.absent(),
+    this.sharedFamilyId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -851,6 +899,7 @@ class RecipesCompanion extends UpdateCompanion<RecipeRow> {
     Expression<String>? prepType,
     Expression<int>? shelfLifeDays,
     Expression<int>? mealsPerBatch,
+    Expression<String>? sharedFamilyId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -872,6 +921,7 @@ class RecipesCompanion extends UpdateCompanion<RecipeRow> {
       if (prepType != null) 'prep_type': prepType,
       if (shelfLifeDays != null) 'shelf_life_days': shelfLifeDays,
       if (mealsPerBatch != null) 'meals_per_batch': mealsPerBatch,
+      if (sharedFamilyId != null) 'shared_family_id': sharedFamilyId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -895,6 +945,7 @@ class RecipesCompanion extends UpdateCompanion<RecipeRow> {
     Value<String>? prepType,
     Value<int?>? shelfLifeDays,
     Value<int>? mealsPerBatch,
+    Value<String?>? sharedFamilyId,
     Value<int>? rowid,
   }) {
     return RecipesCompanion(
@@ -916,6 +967,7 @@ class RecipesCompanion extends UpdateCompanion<RecipeRow> {
       prepType: prepType ?? this.prepType,
       shelfLifeDays: shelfLifeDays ?? this.shelfLifeDays,
       mealsPerBatch: mealsPerBatch ?? this.mealsPerBatch,
+      sharedFamilyId: sharedFamilyId ?? this.sharedFamilyId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -977,6 +1029,9 @@ class RecipesCompanion extends UpdateCompanion<RecipeRow> {
     if (mealsPerBatch.present) {
       map['meals_per_batch'] = Variable<int>(mealsPerBatch.value);
     }
+    if (sharedFamilyId.present) {
+      map['shared_family_id'] = Variable<String>(sharedFamilyId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1004,6 +1059,7 @@ class RecipesCompanion extends UpdateCompanion<RecipeRow> {
           ..write('prepType: $prepType, ')
           ..write('shelfLifeDays: $shelfLifeDays, ')
           ..write('mealsPerBatch: $mealsPerBatch, ')
+          ..write('sharedFamilyId: $sharedFamilyId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7979,6 +8035,7 @@ typedef $$RecipesTableCreateCompanionBuilder =
       Value<String> prepType,
       Value<int?> shelfLifeDays,
       Value<int> mealsPerBatch,
+      Value<String?> sharedFamilyId,
       Value<int> rowid,
     });
 typedef $$RecipesTableUpdateCompanionBuilder =
@@ -8001,6 +8058,7 @@ typedef $$RecipesTableUpdateCompanionBuilder =
       Value<String> prepType,
       Value<int?> shelfLifeDays,
       Value<int> mealsPerBatch,
+      Value<String?> sharedFamilyId,
       Value<int> rowid,
     });
 
@@ -8159,6 +8217,11 @@ class $$RecipesTableFilterComposer
 
   ColumnFilters<int> get mealsPerBatch => $composableBuilder(
     column: $table.mealsPerBatch,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sharedFamilyId => $composableBuilder(
+    column: $table.sharedFamilyId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8336,6 +8399,11 @@ class $$RecipesTableOrderingComposer
     column: $table.mealsPerBatch,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get sharedFamilyId => $composableBuilder(
+    column: $table.sharedFamilyId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RecipesTableAnnotationComposer
@@ -8414,6 +8482,11 @@ class $$RecipesTableAnnotationComposer
 
   GeneratedColumn<int> get mealsPerBatch => $composableBuilder(
     column: $table.mealsPerBatch,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sharedFamilyId => $composableBuilder(
+    column: $table.sharedFamilyId,
     builder: (column) => column,
   );
 
@@ -8543,6 +8616,7 @@ class $$RecipesTableTableManager
                 Value<String> prepType = const Value.absent(),
                 Value<int?> shelfLifeDays = const Value.absent(),
                 Value<int> mealsPerBatch = const Value.absent(),
+                Value<String?> sharedFamilyId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion(
                 id: id,
@@ -8563,6 +8637,7 @@ class $$RecipesTableTableManager
                 prepType: prepType,
                 shelfLifeDays: shelfLifeDays,
                 mealsPerBatch: mealsPerBatch,
+                sharedFamilyId: sharedFamilyId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8585,6 +8660,7 @@ class $$RecipesTableTableManager
                 Value<String> prepType = const Value.absent(),
                 Value<int?> shelfLifeDays = const Value.absent(),
                 Value<int> mealsPerBatch = const Value.absent(),
+                Value<String?> sharedFamilyId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecipesCompanion.insert(
                 id: id,
@@ -8605,6 +8681,7 @@ class $$RecipesTableTableManager
                 prepType: prepType,
                 shelfLifeDays: shelfLifeDays,
                 mealsPerBatch: mealsPerBatch,
+                sharedFamilyId: sharedFamilyId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

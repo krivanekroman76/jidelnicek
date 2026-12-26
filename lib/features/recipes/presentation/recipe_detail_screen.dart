@@ -130,14 +130,16 @@ class RecipeDetailScreen extends ConsumerWidget {
                     final jsonStr =
                         RecipeTransferService.exportRecipesToJson([recipe]);
                     final fileName = '${_sanitizeFilename(recipe.title)}.json';
+                    if (!context.mounted) return;
                     await _saveFile(context, jsonStr.codeUnits, fileName);
                   } else if (value == 'pdf') {
+                    final fileName = '${_sanitizeFilename(recipe.title)}.pdf';
                     final pdfBytes = await RecipePdfBuilder.buildPdf(
                       [recipe],
                       servings: recipe.servings,
                       includePhoto: true,
                     );
-                    final fileName = '${_sanitizeFilename(recipe.title)}.pdf';
+                    if (!context.mounted) return;
                     await _saveFile(context, pdfBytes, fileName);
                   }
                 },

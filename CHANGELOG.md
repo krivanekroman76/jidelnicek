@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to Semantic Versioning.
 
+## [0.10.0] - 2026-03-20
+
+### Added
+- **Windows Google Sign-In (Loopback OAuth & PKCE)**: Implemented secure installed-app loopback OAuth 2.0 flow with PKCE on Windows, macOS, and Linux using `url_launcher`, `http`, and `crypto`.
+- **Email/Password Completion & Error Mapping**: Added email verification, password reset (`sendPasswordResetEmail`), unverified account resend notice, and robust table-driven Czech `FirebaseErrorMapper`.
+- **Family Recipe Data Safety**: Optional `sharedFamilyId` column for recipes ensuring personal recipes never sync silently, explicit sharing actions, and removal/retention prompts on leaving families.
+- **Rules Tests & Test Automation**: 88 unit and widget tests verified via `tool/count_tests.ps1`.
+
+## [0.9.1] - 2026-03-20
+
+### Added
+- **Non-Blocking Startup & Startup Trace**: Awaits only local DB and bindings at startup; background Firebase initialization and `StartupTrace` monitoring time-to-first-frame, Firebase readiness, auth events, and family sync snapshots.
+- **Error Mapping & Timeouts**: Table-driven Czech error mapping for Firebase exceptions with hints, and 10s network timeouts.
+- **Firestore Persistence & Sync Status**: Offline persistence configuration and real-time sync status indicator ("Online", "Offline", "Čeká na odeslání").
+- **Recipe Cloud Sync Security & Tests**: Validated security rules for `families/{fid}/recipes/{rid}` and comprehensive unit tests (82 tests total).
+
+## [0.9.0] - 2026-03-20
+
+### Added
+- **Family Sharing & Invite Codes**: Family groups, member management, and 10-character secure invite codes (`InviteCodeUtils`) secured by Firestore security rules.
+- **Email & Password Authentication**: Added email/password login and registration alongside Google Sign-In in the Account screen.
+- **Rules Tests & CI**: Firestore security rules unit tests (`firebase/rules-tests`) and automated CI workflow.
+
 ## [0.8.0] - 2026-03-20
 
 ### Added

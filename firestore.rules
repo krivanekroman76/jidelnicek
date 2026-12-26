@@ -1,15 +1,225 @@
 rules_version = '2';
+
+// Firestore security rules for "jidelnicek".
+// Data model:
+//   users/{uid}                          profile (no e-mail), optional familyId pointer
+//   families/{fid}                       { name, ownerUid, createdAt, inviteCode?, inviteExpiresAt? }
+//   families/{fid}/members/{uid}         { role, displayName, photoUrl, joinedAt, inviteCode? }
+//   families/{fid}/recipes/{rid}         shared recipes (members only)
+//   families/{fid}/planner/{mid}         shared planner meals (members only)
+//   families/{fid}/batches/{bid}         shared cooking batches (members only)
+//   families/{fid}/inventory/{iid}       shared inventory items (members only)
+//   families/{fid}/inventory_lots/{lid}  shared inventory lots (members only)
+//   families/{fid}/perishable_profiles/{pid} shared perishable profiles (members only)
+//   families/{fid}/staples/{sid}         shared staples (members only)
+//   families/{fid}/inventory_staples/{sid} shared inventory staples (members only)
+//   families/{fid}/shopping_items/{iid}  shared shopping items (members only)
+//   families/{fid}/manual_shopping/{iid} shared manual shopping items (members only)
+//   invites/{code}                       { familyId, createdBy, expiresAt }  (get by exact code only)
+// Everything else is denied by default.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    function signedIn() {
+      return request.auth != null;
     }
 
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['displayName', 'photoUrl', 'createdAt', 'lastLoginAt'])
-        && (request.resource.data.displayName == null || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 100))
-        && (request.resource.data.photoUrl == null || (request.resource.data.photoUrl is string && request.resource.data.photoUrl.size() <= 500));
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function familyPath(fid) {
+      return /databases/$(database)/documents/families/$(fid);
+    }
+
+    function memberPath(fid, uid) {
+      return /databases/$(database)/documents/families/$(fid)/members/$(uid);
+    }
+
+    function isMember(fid) {
+      return signedIn() && exists(memberPath(fid, request.auth.uid));
+    }
+
+    function isFamilyOwner(fid) {
+      return signedIn() && get(familyPath(fid)).data.ownerUid == request.auth.uid;
+    }
+
+    function optString(d, key, max) {
+      return !(key in d) || d[key] == null || (d[key] is string && d[key].size() <= max);
+    }
+
+    function optTimestamp(d, key) {
+      return !(key in d) || d[key] == null || d[key] is timestamp;
+    }
+
+    // ---------- users ----------
+
+    function validProfile(d) {
+      return d.keys().hasOnly(['displayName', 'photoUrl', 'createdAt', 'lastLoginAt', 'familyId'])
+        && optString(d, 'displayName', 100)
+        && optString(d, 'photoUrl', 2048)
+        && optString(d, 'familyId', 64)
+        && optTimestamp(d, 'createdAt')
+        && optTimestamp(d, 'lastLoginAt');
+    }
+
+    function familyIdChangeAllowed(fid, oldFid) {
+      return fid == null
+        || fid == oldFid
+        || existsAfter(memberPath(fid, request.auth.uid));
+    }
+
+    match /users/{uid} {
+      allow read: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && validProfile(request.resource.data)
+        && familyIdChangeAllowed(request.resource.data.get('familyId', null), null);
+      allow update: if isSelf(uid)
+        && validProfile(request.resource.data)
+        && familyIdChangeAllowed(
+             request.resource.data.get('familyId', null),
+             resource.data.get('familyId', null));
+      allow delete: if isSelf(uid);
+    }
+
+    // ---------- families ----------
+
+    function validFamilyName(n) {
+      return n is string && n.size() >= 1 && n.size() <= 80;
+    }
+
+    match /families/{fid} {
+      allow read: if isMember(fid);
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'ownerUid', 'createdAt'])
+        && request.resource.data.keys().hasAll(['name', 'ownerUid'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && validFamilyName(request.resource.data.name)
+        && optTimestamp(request.resource.data, 'createdAt');
+
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'inviteCode', 'inviteExpiresAt'])
+        && validFamilyName(request.resource.data.get('name', resource.data.name));
+
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      // ---------- members ----------
+
+      function validMember(d) {
+        return d.keys().hasOnly(['role', 'displayName', 'photoUrl', 'joinedAt', 'inviteCode'])
+          && d.keys().hasAll(['role'])
+          && d.role in ['owner', 'member']
+          && optString(d, 'displayName', 100)
+          && optString(d, 'photoUrl', 2048)
+          && optString(d, 'inviteCode', 32)
+          && optTimestamp(d, 'joinedAt');
+      }
+
+      function inviteValidFor(famId, code) {
+        let p = /databases/$(database)/documents/invites/$(code);
+        return exists(p)
+          && get(p).data.familyId == famId
+          && get(p).data.expiresAt > request.time;
+      }
+
+      function ownerCreate(famId, d) {
+        return d.role == 'owner'
+          && !('inviteCode' in d)
+          && getAfter(familyPath(famId)).data.ownerUid == request.auth.uid;
+      }
+
+      function joinCreate(famId, d) {
+        return d.role == 'member'
+          && d.get('inviteCode', null) is string
+          && inviteValidFor(famId, d.inviteCode);
+      }
+
+      match /members/{uid} {
+        allow read: if isMember(fid);
+
+        allow create: if isSelf(uid)
+          && validMember(request.resource.data)
+          && (ownerCreate(fid, request.resource.data) || joinCreate(fid, request.resource.data));
+
+        allow update: if isSelf(uid)
+          && validMember(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoUrl']);
+
+        allow delete: if isSelf(uid)
+          || (isFamilyOwner(fid) && resource.data.role != 'owner');
+      }
+
+      // ---------- shared recipes ----------
+
+      function validRecipe(d) {
+        return d.keys().size() <= 60
+          && d.get('title', '') is string && d.get('title', '').size() <= 200
+          && d.get('description', '') is string && d.get('description', '').size() <= 5000
+          && d.get('ingredients', []) is list && d.get('ingredients', []).size() <= 200
+          && d.get('steps', []) is list && d.get('steps', []).size() <= 200
+          && d.get('tags', []) is list && d.get('tags', []).size() <= 50;
+      }
+
+      match /recipes/{rid} {
+        allow read: if isMember(fid);
+        allow create, update: if isMember(fid) && validRecipe(request.resource.data);
+        allow delete: if isMember(fid);
+      }
+
+      // ---------- shared planner & inventory subcollections (members only) ------
+
+      match /planner/{mid} {
+        allow read, write: if isMember(fid);
+      }
+      match /batches/{bid} {
+        allow read, write: if isMember(fid);
+      }
+      match /inventory/{iid} {
+        allow read, write: if isMember(fid);
+      }
+      match /inventory_lots/{lid} {
+        allow read, write: if isMember(fid);
+      }
+      match /perishable_profiles/{pid} {
+        allow read, write: if isMember(fid);
+      }
+      match /staples/{sid} {
+        allow read, write: if isMember(fid);
+      }
+      match /inventory_staples/{sid} {
+        allow read, write: if isMember(fid);
+      }
+      match /shopping_items/{iid} {
+        allow read, write: if isMember(fid);
+      }
+      match /manual_shopping/{iid} {
+        allow read, write: if isMember(fid);
+      }
+    }
+
+    // ---------- invites ----------
+
+    match /invites/{code} {
+      allow get: if signedIn() && resource.data.expiresAt > request.time;
+      allow list: if false;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['familyId', 'createdBy', 'expiresAt'])
+        && request.resource.data.keys().hasAll(['familyId', 'createdBy', 'expiresAt'])
+        && request.resource.data.familyId is string
+        && request.resource.data.familyId.size() <= 64
+        && request.resource.data.createdBy == request.auth.uid
+        && isFamilyOwner(request.resource.data.familyId)
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt < request.time + duration.value(30, 'd');
+
+      allow update: if false;
+
+      allow delete: if signedIn() && isFamilyOwner(resource.data.familyId);
     }
   }
 }

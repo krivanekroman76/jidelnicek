@@ -5,6 +5,8 @@ Map<String, dynamic> buildUserProfileMap(
   AuthUser user, {
   required bool isNewUser,
   DateTime? timestamp,
+  String? familyId,
+  bool clearFamilyId = false,
 }) {
   final displayName = user.displayName?.trim();
   final trimmedName = displayName != null && displayName.isNotEmpty
@@ -21,6 +23,12 @@ Map<String, dynamic> buildUserProfileMap(
     'photoUrl': trimmedPhoto,
     'lastLoginAt': timestamp ?? DateTime.now(),
   };
+
+  if (familyId != null) {
+    map['familyId'] = familyId;
+  } else if (clearFamilyId) {
+    map['familyId'] = null;
+  }
 
   if (isNewUser) {
     map['createdAt'] = timestamp ?? DateTime.now();

@@ -30,6 +30,7 @@ class Recipe {
     this.prepType = PrepType.cook,
     this.shelfLifeDays,
     this.mealsPerBatch = 1,
+    this.sharedFamilyId,
   });
 
   final String id;
@@ -52,6 +53,7 @@ class Recipe {
   final PrepType prepType;
   final int? shelfLifeDays;
   final int mealsPerBatch;
+  final String? sharedFamilyId;
 
   int get totalMinutes => prepMinutes + cookMinutes;
 
@@ -79,6 +81,8 @@ class Recipe {
     int? shelfLifeDays,
     bool clearShelfLifeDays = false,
     int? mealsPerBatch,
+    String? sharedFamilyId,
+    bool clearSharedFamilyId = false,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -101,6 +105,7 @@ class Recipe {
       prepType: prepType ?? this.prepType,
       shelfLifeDays: clearShelfLifeDays ? null : (shelfLifeDays ?? this.shelfLifeDays),
       mealsPerBatch: mealsPerBatch ?? this.mealsPerBatch,
+      sharedFamilyId: clearSharedFamilyId ? null : (sharedFamilyId ?? this.sharedFamilyId),
     );
   }
 
@@ -127,6 +132,7 @@ class Recipe {
       'prepType': prepType.toJson(),
       'shelfLifeDays': shelfLifeDays,
       'mealsPerBatch': mealsPerBatch,
+      'sharedFamilyId': sharedFamilyId,
     };
   }
 
@@ -167,6 +173,7 @@ class Recipe {
       prepType: PrepType.fromJson(json['prepType'] as String?),
       shelfLifeDays: (json['shelfLifeDays'] as num?)?.toInt(),
       mealsPerBatch: (json['mealsPerBatch'] as num?)?.toInt() ?? 1,
+      sharedFamilyId: json['sharedFamilyId'] as String?,
     );
   }
 
@@ -193,30 +200,36 @@ class Recipe {
         other.standalone == standalone &&
         other.prepType == prepType &&
         other.shelfLifeDays == shelfLifeDays &&
-        other.mealsPerBatch == mealsPerBatch;
+        other.mealsPerBatch == mealsPerBatch &&
+        other.sharedFamilyId == sharedFamilyId;
   }
 
   @override
   int get hashCode => Object.hash(
-        id,
-        schemaVersion,
-        title,
-        description,
-        servings,
-        prepMinutes,
-        cookMinutes,
-        Object.hashAllUnordered(courses),
-        Object.hashAll(tags),
-        Object.hashAll(ingredients),
-        Object.hashAll(steps),
-        photoPath,
-        source,
-        cooked,
-        createdAt,
-        role,
-        standalone,
-        prepType,
-        shelfLifeDays,
-        mealsPerBatch,
+        Object.hash(
+          id,
+          schemaVersion,
+          title,
+          description,
+          servings,
+          prepMinutes,
+          cookMinutes,
+          courses,
+          tags,
+          ingredients,
+        ),
+        Object.hash(
+          steps,
+          photoPath,
+          source,
+          cooked,
+          createdAt,
+          role,
+          standalone,
+          prepType,
+          shelfLifeDays,
+          mealsPerBatch,
+          sharedFamilyId,
+        ),
       );
 }

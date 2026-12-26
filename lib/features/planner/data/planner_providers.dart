@@ -2,10 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_provider.dart';
+import '../../../core/firebase/firebase_providers.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../family/data/family_providers.dart';
 import '../domain/planned_meal.dart';
 import '../domain/planner_repository.dart';
 import 'drift_planner_repository.dart';
+import 'firestore_synced_planner_repository.dart';
 
 /// Immutable inclusive date range key with value equality for providers.
 @immutable
@@ -30,6 +33,12 @@ class DateRange {
 /// Provides the active [PlannerRepository] implementation.
 final plannerRepositoryProvider = Provider<PlannerRepository>((ref) {
   final db = ref.watch(appDatabaseProvider);
+  final isAvailable = ref.watch(firebaseAvailableProvider);
+  final family = ref.watch(myFamilyStreamProvider).asData?.value;
+
+  if (isAvailable && family != null) {
+    return FirestoreSyncedPlannerRepository(db, family.id);
+  }
   return DriftPlannerRepository(db);
 });
 

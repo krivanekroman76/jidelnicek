@@ -27,6 +27,7 @@ class Recipes extends Table {
   TextColumn get prepType => text().withDefault(const Constant('cook'))();
   IntColumn get shelfLifeDays => integer().nullable()();
   IntColumn get mealsPerBatch => integer().withDefault(const Constant(1))();
+  TextColumn get sharedFamilyId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -281,7 +282,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -382,6 +383,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 8) {
             await m.createTable(mealRatings);
+          }
+          if (from < 9) {
+            await m.addColumn(recipes, recipes.sharedFamilyId);
           }
         },
       );

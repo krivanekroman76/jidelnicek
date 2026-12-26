@@ -38,6 +38,37 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AuthUser?> signInWithEmailAndPassword(String email, String password) async {
+    _currentUser = AuthUser(
+      uid: 'fake_uid_123',
+      displayName: email.split('@').first,
+      photoUrl: null,
+    );
+    _controller.add(_currentUser);
+    return _currentUser;
+  }
+
+  @override
+  Future<AuthUser?> registerWithEmailAndPassword(String email, String password) async {
+    _currentUser = AuthUser(
+      uid: 'fake_uid_123',
+      displayName: email.split('@').first,
+      photoUrl: null,
+    );
+    _controller.add(_currentUser);
+    return _currentUser;
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {}
+
+  @override
+  Future<void> sendEmailVerification() async {}
+
+  @override
+  bool get isEmailVerified => true;
+
+  @override
   Future<void> signOut() async {
     _currentUser = null;
     _controller.add(null);

@@ -262,6 +262,13 @@ abstract final class AppStrings {
       'Aplikace funguje plně bez účtu. Účet je potřeba pouze pro rodinné sdílení a veřejné hodnocení.';
   static const String signInWithGoogle = 'Přihlásit se přes Google';
   static const String signOut = 'Odhlásit se';
+  static const String emailLabel = 'E-mail';
+  static const String passwordLabel = 'Heslo';
+  static const String loginButton = 'Přihlásit se';
+  static const String registerButton = 'Registrovat se';
+  static const String switchToRegister = 'Nemáte účet? Zaregistrujte se';
+  static const String switchToLogin = 'Máte již účet? Přihlaste se';
+  static const String orDivider = 'Nebo';
   static const String roleStarter = 'Předkrm';
   static const String roleSoup = 'Polévka';
   static const String roleMain = 'Hlavní chod';
@@ -295,14 +302,21 @@ abstract final class AppStrings {
   static const String exportDeselectAll = 'Zrušit výběr';
   static String exportCount(int count) => 'Exportovat ($count)';
   static const String exportSuccess = 'Recepty byly úspěšně exportovány.';
+  static const String exportJsonFormat = 'Formát JSON (Záloha a přenos dat)';
+  static const String exportPdfFormat = 'Formát PDF (Recept k vaření / Tisk)';
   static const String importTitle = 'Import receptů';
+  static const String importSelectFile = 'Vybrat soubor (.json nebo .pdf)';
+  static const String importFilePrompt = 'Vyberte soubor formátu JSON s recepty.';
+  static const String pdfImportNotSupported =
+      'Soubory PDF slouží pro tisk a přehledné čtení receptů. Pro import do aplikace použijte prosím soubor JSON.';
   static String importPreviewNew(int count) => 'Nové recepty: $count';
   static String importPreviewDuplicates(int count) => 'Duplicitní recepty: $count';
   static const String importPolicyLabel = 'Způsob zpracování duplicit:';
   static const String importPolicySkip = 'Přeskočit duplicity';
   static const String importPolicyCopy = 'Importovat jako kopie';
   static const String importPolicyOverwrite = 'Přepsat stávající';
-  static const String importConfirm = 'Importovat';
+  static const String importPreviewTitle = 'Náhled importu';
+  static const String importConfirmButton = 'Potvrdit import';
   static String importSuccess(int count) => 'Úspěšně importováno $count receptů.';
   static const String importInvalidFormat = 'Neplatný formát souboru pro import receptů.';
   static const String importUnsupportedVersion = 'Soubor pochází z novější verze aplikace.';

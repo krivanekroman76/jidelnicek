@@ -11,7 +11,9 @@ import '../features/planner/presentation/planner_screen.dart';
 import '../features/recipes/presentation/recipe_detail_screen.dart';
 import '../features/recipes/presentation/recipe_form_screen.dart';
 import '../features/recipes/presentation/recipes_export_screen.dart';
+import '../features/recipes/presentation/recipes_import_screen.dart';
 import '../features/recipes/presentation/recipes_list_screen.dart';
+import '../features/settings/presentation/download_screen.dart';
 import '../features/settings/presentation/meal_times_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/settings/presentation/shop_schedule_screen.dart';
@@ -37,6 +39,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
         routes: [
           GoRoute(
+            path: '/download',
+            builder: (context, state) => const DownloadScreen(),
+          ),
+          GoRoute(
             path: '/planner',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: PlannerScreen(),
@@ -57,6 +63,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: 'export',
                 builder: (context, state) => const RecipesExportScreen(),
+              ),
+              GoRoute(
+                path: 'import',
+                builder: (context, state) => const RecipesImportScreen(),
               ),
               GoRoute(
                 path: 'new',
@@ -85,12 +95,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => const NoTransitionPage(
               child: ShoppingScreen(),
             ),
+            routes: [],
           ),
           GoRoute(
             path: '/inventory',
             pageBuilder: (context, state) => const NoTransitionPage(
               child: InventoryScreen(),
             ),
+            routes: [],
           ),
           GoRoute(
             path: '/settings',

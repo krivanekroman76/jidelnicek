@@ -40,6 +40,37 @@ class InventoryItem {
     );
   }
 
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'amount': amount,
+      'unit': unit.toJson(),
+      'note': note,
+      'updatedAt': AppDateUtils.toStorageDate(updatedAt),
+    };
+  }
+
+  factory InventoryItem.fromJson(Map<String, dynamic> json) {
+    final idVal = json['id'];
+    final nameVal = json['name'];
+    final amountVal = json['amount'];
+    final unitVal = json['unit'];
+    final noteVal = json['note'];
+    final updatedAtVal = json['updatedAt'];
+
+    return InventoryItem(
+      id: idVal is String ? idVal : '',
+      name: nameVal is String ? nameVal : '',
+      amount: amountVal is num ? amountVal.toDouble() : 0.0,
+      unit: IngredientUnit.fromJson(unitVal is String ? unitVal : ''),
+      note: noteVal is String ? noteVal : '',
+      updatedAt: updatedAtVal != null
+          ? AppDateUtils.fromStorageDate(updatedAtVal.toString())
+          : DateTime.now(),
+    );
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
