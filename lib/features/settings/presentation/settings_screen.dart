@@ -157,7 +157,7 @@ class SettingsScreen extends ConsumerWidget {
               title: const Text('Stažení a instalace'),
               subtitle: const Text('Windows aplikace a PWA návod pro mobil'),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/download'),
+              onTap: () => context.push('/settings/download'),
             ),
           ),
           const SizedBox(height: 16),

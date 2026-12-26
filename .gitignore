@@ -47,3 +47,6 @@ app.*.map.json
 # Environment secrets
 /env/*
 !/env/dev.example.json
+/firebase/rules-tests/node_modules/
+/.firebase
+/tool/count_tests.ps1

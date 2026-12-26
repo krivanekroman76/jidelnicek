@@ -130,6 +130,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'family',
                 builder: (context, state) => const FamilyScreen(),
               ),
+              GoRoute(
+                path: 'download',
+                builder: (context, state) => const DownloadScreen(),
+              ),
             ],
           ),
         ],
